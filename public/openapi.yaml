@@ -1,0 +1,385 @@
+openapi: 3.0.3
+info:
+  title: Intelligent Accelerators API
+  version: 1.3.0
+  description: |
+    API used by the Intelligent Accelerators desktop app to sign in and to report
+    accelerator usage.
+
+    Every call except login needs two headers:
+    `Authorization: Bearer <access_token>` and `X-Mac-Address: <the MAC sent at login>`.
+    A token only works from the device it was issued to. If the MAC differs, the
+    token is revoked and the user must sign in again.
+servers:
+  - url: http://127.0.0.1:8000/api
+    description: Local development (php artisan serve)
+tags:
+  - name: Authentication
+  - name: Usage
+paths:
+  /auth/login:
+    post:
+      tags: [Authentication]
+      summary: Sign in and get a device-bound token
+      description: Rate limited to 5 attempts a minute per email and IP, and 20 a minute per IP.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenResponse' }
+        '401': { $ref: '#/components/responses/InvalidCredentials' }
+        '403': { $ref: '#/components/responses/AccountNotActive' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /auth/refresh:
+    post:
+      tags: [Authentication]
+      summary: Swap the current token for a new one on the same device
+      description: The old token is revoked as soon as the new one is issued.
+      parameters: [ { $ref: '#/components/parameters/MacHeader' } ]
+      responses:
+        '200':
+          description: New token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/AccountInactive' }
+        '422': { $ref: '#/components/responses/MacMissing' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /auth/logout:
+    post:
+      tags: [Authentication]
+      summary: Revoke the current token
+      parameters: [ { $ref: '#/components/parameters/MacHeader' } ]
+      responses:
+        '200':
+          description: Signed out
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+              example: { message: Logged out successfully. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/AccountInactive' }
+        '422': { $ref: '#/components/responses/MacMissing' }
+  /auth/me:
+    get:
+      tags: [Authentication]
+      summary: Get the signed-in user's profile
+      parameters: [ { $ref: '#/components/parameters/MacHeader' } ]
+      responses:
+        '200':
+          description: Profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/AccountInactive' }
+        '422': { $ref: '#/components/responses/MacMissing' }
+  /usage/runs:
+    post:
+      tags: [Usage]
+      summary: Report finished accelerator runs
+      description: |
+        Send 1 to 100 finished runs per call. Each run counts as one use of its
+        accelerator. Runs are de-duplicated per user by `run_id`, so a batch can be
+        re-sent safely after a network error. If any run is invalid the whole batch
+        is rejected with 422 and nothing is saved.
+      parameters: [ { $ref: '#/components/parameters/MacHeader' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PushRunsRequest' }
+      responses:
+        '201':
+          description: At least one new run was saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PushRunsResponse' }
+        '200':
+          description: Every run in the batch had already been saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PushRunsResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/AccountInactive' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+    get:
+      tags: [Usage]
+      summary: List the signed-in user's runs, newest first
+      parameters:
+        - { $ref: '#/components/parameters/MacHeader' }
+        - { $ref: '#/components/parameters/Period' }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/RunStatus' }
+        - name: accelerator
+          in: query
+          description: Accelerator key
+          schema: { type: string, maxLength: 64 }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        '200':
+          description: One page of runs
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RunList' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/AccountInactive' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /usage/summary:
+    get:
+      tags: [Usage]
+      summary: Totals for the signed-in user, overall and per accelerator
+      parameters:
+        - { $ref: '#/components/parameters/MacHeader' }
+        - { $ref: '#/components/parameters/Period' }
+      responses:
+        '200':
+          description: Summary
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UsageSummary' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/AccountInactive' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Access token from /auth/login. Valid for 1 year unless revoked.
+  parameters:
+    MacHeader:
+      name: X-Mac-Address
+      in: header
+      required: true
+      description: The MAC address sent at login. Any of AA:BB:CC:DD:EE:FF, AA-BB-CC-DD-EE-FF or AABBCCDDEEFF.
+      schema: { type: string, example: 'AA:BB:CC:DD:EE:FF' }
+    Period:
+      name: period
+      in: query
+      description: today, this week (from Monday), this calendar month, or all time. Server time is UTC.
+      schema: { type: string, enum: [today, week, month, all], default: month }
+  responses:
+    InvalidCredentials:
+      description: Wrong email or password
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Message' }
+          example: { message: Invalid email or password. }
+    AccountNotActive:
+      description: Email not verified, or account pending, disabled, deactivated or rejected
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Message' }
+          example: { message: Your account has been temporarily disabled. Please contact support. }
+    Unauthenticated:
+      description: |
+        Missing, invalid or revoked token (`{"message":"Unauthenticated."}`), or a device
+        problem: `code` is `mac_mismatch` (token revoked) or `mac_unbound` (token revoked).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { message: Device mismatch detected. Your session has been revoked for security., code: mac_mismatch }
+    AccountInactive:
+      description: The account was made inactive after sign-in. The token has been revoked.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { message: Your account is no longer active. Please contact support., code: account_inactive }
+    MacMissing:
+      description: The X-Mac-Address header was not sent
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { message: MAC address is required. Send it via the X-Mac-Address header., code: mac_missing }
+    ValidationError:
+      description: The request failed validation. `errors` maps each field to its messages.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ValidationError' }
+    TooManyRequests:
+      description: Rate limit hit. Wait for the number of seconds in the Retry-After header.
+      headers:
+        Retry-After:
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Message' }
+          example: { message: Too Many Attempts. }
+  schemas:
+    Message:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+    Error:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+        code:
+          type: string
+          enum: [mac_missing, mac_mismatch, mac_unbound, account_inactive]
+    ValidationError:
+      type: object
+      properties:
+        message: { type: string, example: Validation failed. }
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+          example:
+            runs.1.bytes_processed: [The runs.1.bytes_processed field must be at least 0.]
+    LoginRequest:
+      type: object
+      required: [email, password, mac_address]
+      properties:
+        email: { type: string, format: email, example: jane@example.com }
+        password: { type: string, format: password }
+        mac_address:
+          type: string
+          description: MAC address of this machine. The token will only work with this value.
+          example: 'AA:BB:CC:DD:EE:FF'
+    TokenResponse:
+      type: object
+      required: [token_type, access_token, expires_in, user]
+      properties:
+        token_type: { type: string, example: Bearer }
+        access_token: { type: string }
+        expires_in: { type: integer, nullable: true, description: Seconds until expiry (about one year), example: 31536000 }
+        user:
+          type: object
+          properties:
+            id: { type: integer, example: 5 }
+            name: { type: string, example: Jane Smith }
+            email: { type: string, example: jane@example.com }
+    User:
+      type: object
+      properties:
+        id: { type: integer, example: 5 }
+        name: { type: string, example: Jane Smith }
+        email: { type: string, example: jane@example.com }
+        organization: { type: string, nullable: true, example: Emergent Consulting Inc. }
+        designation: { type: string, nullable: true, example: Data Analyst }
+        status: { type: string, enum: [pending, approved, rejected, disabled, deactivated], example: approved }
+    RunStatus:
+      type: string
+      enum: [completed, failed, cancelled]
+    AcceleratorRef:
+      type: object
+      required: [key, name]
+      properties:
+        key:
+          type: string
+          maxLength: 64
+          pattern: '^[a-z0-9][a-z0-9._-]*$'
+          description: Stable id of the accelerator. Unknown keys are registered automatically.
+          example: zorvian-data-mapper
+        name: { type: string, maxLength: 150, example: Zorvian Data Mapper }
+        category: { type: string, maxLength: 100, nullable: true, example: Analytics }
+        version: { type: string, maxLength: 32, nullable: true, example: '2.1' }
+    RunInput:
+      type: object
+      required: [run_id, accelerator, status, started_at, bytes_processed]
+      properties:
+        run_id: { type: string, maxLength: 64, description: 'Generated by the app, unique per user. A UUID is recommended.', example: 7f9c2b1e-4d3a-4c55-9a51-0b8e2f6d1a10 }
+        accelerator: { $ref: '#/components/schemas/AcceleratorRef' }
+        status: { $ref: '#/components/schemas/RunStatus' }
+        started_at: { type: string, format: date-time, description: ISO 8601 with offset. Not in the future (10 minutes leeway)., example: '2026-09-07T10:42:00+05:30' }
+        duration_ms: { type: integer, minimum: 0, nullable: true, example: 202000 }
+        files_count: { type: integer, minimum: 0, default: 1, example: 1 }
+        bytes_processed: { type: integer, format: int64, minimum: 0, description: Total size of the input file(s) in bytes, example: 19293798 }
+        input_file_name: { type: string, maxLength: 255, nullable: true, example: sales_Q3_2026.csv }
+        output_file_name: { type: string, maxLength: 255, nullable: true, example: sales_Q3_2026_mapped.csv }
+        app_version: { type: string, maxLength: 32, nullable: true, example: 1.1.0 }
+    PushRunsRequest:
+      type: object
+      required: [runs]
+      properties:
+        runs:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: { $ref: '#/components/schemas/RunInput' }
+    PushRunsResponse:
+      type: object
+      properties:
+        message: { type: string, example: Usage recorded. }
+        received: { type: integer, example: 2 }
+        created: { type: integer, example: 1 }
+        duplicates: { type: integer, example: 1 }
+        run_ids:
+          type: object
+          properties:
+            created: { type: array, items: { type: string } }
+            duplicates: { type: array, items: { type: string } }
+    Run:
+      type: object
+      properties:
+        run_id: { type: string }
+        accelerator: { $ref: '#/components/schemas/AcceleratorRef' }
+        status: { $ref: '#/components/schemas/RunStatus' }
+        started_at: { type: string, format: date-time, description: UTC }
+        duration_ms: { type: integer, nullable: true }
+        files_count: { type: integer }
+        bytes_processed: { type: integer, format: int64 }
+        input_file_name: { type: string, nullable: true }
+        output_file_name: { type: string, nullable: true }
+    RunList:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Run' }
+        meta:
+          type: object
+          properties:
+            current_page: { type: integer }
+            last_page: { type: integer }
+            per_page: { type: integer }
+            total: { type: integer }
+    UsageSummary:
+      type: object
+      properties:
+        period: { type: string, enum: [today, week, month, all] }
+        totals:
+          type: object
+          properties:
+            runs: { type: integer }
+            completed: { type: integer }
+            failed: { type: integer }
+            files_processed: { type: integer }
+            bytes_processed: { type: integer, format: int64 }
+            accelerators_used: { type: integer }
+        accelerators:
+          type: array
+          items:
+            type: object
+            properties:
+              key: { type: string }
+              name: { type: string }
+              category: { type: string, nullable: true }
+              runs: { type: integer }
+              completed: { type: integer }
+              files_processed: { type: integer }
+              bytes_processed: { type: integer, format: int64 }
+              last_used_at: { type: string, format: date-time }
