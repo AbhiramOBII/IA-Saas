@@ -14,7 +14,7 @@ class Users extends Component
     use WithPagination;
 
     public string $search    = '';
-    public string $filter    = 'all'; // all | approved | disabled | deactivated
+    public string $filter    = 'all'; // all | pending | approved | disabled | deactivated | rejected
 
     public ?string $flash    = null;
     public string $flashType = 'success'; // success | error
@@ -51,17 +51,22 @@ class Users extends Component
             'email_verified_at' => $user->email_verified_at ?? now(),
         ]);
 
-        Mail::to($user->email)->send(
-            new WelcomeApproved($user, config('app.download_url', '#'))
-        );
-
-        $this->setFlash("✓ {$user->name} approved — welcome email sent.");
+        try {
+            Mail::to($user->email)->send(
+                new WelcomeApproved($user, config('app.download_url', '#'))
+            );
+            $this->setFlash("✓ {$user->name} approved — welcome email sent.");
+        } catch (\Throwable $e) {
+            report($e);
+            $this->setFlash("✓ {$user->name} approved, but the welcome email could not be sent.", 'error');
+        }
     }
 
     public function disable(int $userId): void
     {
         $user = User::whereNot('is_admin', true)->findOrFail($userId);
         $user->update(['status' => 'disabled']);
+        $user->revokeAllTokens();
         $this->setFlash("{$user->name} has been disabled.", 'error');
     }
 
@@ -76,6 +81,7 @@ class Users extends Component
     {
         $user = User::whereNot('is_admin', true)->findOrFail($userId);
         $user->update(['status' => 'deactivated']);
+        $user->revokeAllTokens();
         $this->setFlash("{$user->name}'s account has been deactivated.", 'error');
     }
 

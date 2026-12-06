@@ -3,6 +3,9 @@
 namespace App\Providers;
 
 use App\Mail\Transport\ZeptoMailTransport;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Passport\Passport;
@@ -20,6 +23,21 @@ class AppServiceProvider extends ServiceProvider
         // Give them a long lifetime so desktop sessions persist; they are
         // still revocable (logout) and device-bound (MAC binding).
         Passport::personalAccessTokensExpireIn(now()->addYear());
+
+        // API login: 5 attempts a minute per email + IP, 20 a minute per IP.
+        RateLimiter::for('api-login', function (Request $request) {
+            $email = strtolower((string) $request->input('email'));
+
+            return [
+                Limit::perMinute(5)->by('api-login:'.$email.'|'.$request->ip()),
+                Limit::perMinute(20)->by('api-login-ip:'.$request->ip()),
+            ];
+        });
+
+        // Authenticated API calls: 60 a minute per user.
+        RateLimiter::for('api', function (Request $request) {
+            return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
+        });
 
         Mail::extend('zepto', function () {
             return new ZeptoMailTransport(

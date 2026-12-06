@@ -1,59 +1,41 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# IA-Admin
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Web backend for the **Intelligent Accelerators** desktop app.
 
-## About Laravel
+- **Sign-up** (`/register`): users register, confirm their email with a 6-digit code (`/verify-email`) and are approved automatically. A welcome email carries the desktop app download link (`APP_DOWNLOAD_URL`).
+- **Admin panel** (`/admin`): dashboard, user management (approve, disable, enable, deactivate, edit). Usage Metrics and Settings are placeholders.
+- **Desktop API** (`/api/auth/*`): login, refresh, logout and `me`. Tokens are Passport personal access tokens bound to the device's MAC address. See `public/api-docs.html`.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Stack
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+Laravel 12 · PHP 8.2+ · Livewire 4 · Alpine · Tailwind 4 / Vite · Laravel Passport 13 · MySQL · ZeptoMail (custom mail transport).
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Setup
 
-## Learning Laravel
+```bash
+composer install
+cp .env.example .env        # then fill in DB_*, ZEPTO_API_KEY, APP_DOWNLOAD_URL, ADMIN_*
+php artisan key:generate
+php artisan migrate
+php artisan passport:keys
+php artisan passport:client --personal --no-interaction
+php artisan db:seed         # creates the admin from ADMIN_EMAIL / ADMIN_PASSWORD
+npm install && npm run build
+php artisan serve           # or: composer dev
+```
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+### Serving with XAMPP
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+Point a virtual host at the `public/` folder (DocumentRoot `C:/xampp/htdocs/IA-Admin/public`). The root `.htaccess` is only a safety net that keeps `.env`, keys and source files from being served if the project is reached through `http://localhost/IA-Admin/`.
 
-## Laravel Sponsors
+## Security notes
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+- API login is limited to 5 attempts a minute per email and IP; authenticated API calls to 60 a minute per user.
+- Admin login, registration, OTP verification (5 wrong codes burns the code) and OTP resend (60 s cooldown, 5 an hour) are rate limited.
+- Disabling or deactivating a user revokes all their tokens, and every authenticated API call re-checks that the account is still active.
 
-### Premium Partners
+## Tests
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
-
-## Contributing
-
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
-
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+```bash
+php artisan test
+```

@@ -1,0 +1,23 @@
+# Safety net for XAMPP: when Apache serves C:/xampp/htdocs directly, the whole
+# project folder is reachable at http://localhost/IA-Admin/. Block every file
+# outside public/ (.env, storage/oauth-private.key, vendor, ...) and send all
+# requests into public/. The proper setup is a virtual host whose
+# DocumentRoot is .../IA-Admin/public, which makes this file unused.
+
+Options -Indexes
+
+<IfModule mod_authz_core.c>
+    <FilesMatch "^\.">
+        Require all denied
+    </FilesMatch>
+</IfModule>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{REQUEST_URI} !/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+
+<IfModule !mod_rewrite.c>
+    Require all denied
+</IfModule>

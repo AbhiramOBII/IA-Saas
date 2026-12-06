@@ -48,6 +48,13 @@
         </div>
     @endif
 
+    {{-- Mail delivery problem --}}
+    @if($mailError)
+        <div class="bg-ia-error/10 text-ia-error text-sm px-4 py-3 rounded-lg mb-4">
+            {{ $mailError }}
+        </div>
+    @endif
+
     <form wire:submit="verify" novalidate>
 
         {{-- 6-digit boxes --}}

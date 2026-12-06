@@ -36,20 +36,4 @@ class TokenMacBinding extends Model
             ['mac_address' => self::normaliseMac($mac)]
         );
     }
-
-    /**
-     * Extract the jti (token ID) from a raw JWT string without verifying
-     * the signature — we only need the claim, not to re-verify the token.
-     */
-    public static function jtiFromJwt(string $jwt): ?string
-    {
-        $parts = explode('.', $jwt);
-        if (count($parts) !== 3) {
-            return null;
-        }
-
-        $payload = json_decode(base64_decode(strtr($parts[1], '-_', '+/')), true);
-
-        return $payload['jti'] ?? null;
-    }
 }

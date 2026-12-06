@@ -37,4 +37,26 @@ class User extends Authenticatable implements MustVerifyEmail
             'status'            => 'string',
         ];
     }
+
+    /** Only approved, email-verified users may use the desktop app. */
+    public function isActive(): bool
+    {
+        return $this->status === 'approved' && $this->email_verified_at !== null;
+    }
+
+    /**
+     * Revoke every API token (and its refresh token and device binding)
+     * issued to this user. Used when an admin disables or deactivates them.
+     */
+    public function revokeAllTokens(): void
+    {
+        $tokens = $this->tokens()->where('revoked', false)->get();
+
+        foreach ($tokens as $token) {
+            optional($token->refreshToken)->revoke();
+            $token->revoke();
+        }
+
+        TokenMacBinding::whereIn('token_id', $this->tokens()->pluck('id'))->delete();
+    }
 }

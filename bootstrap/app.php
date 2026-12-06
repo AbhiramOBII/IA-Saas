@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureActiveUser;
 use App\Http\Middleware\EnsureAdmin;
 use App\Http\Middleware\VerifyMacAddress;
 use Illuminate\Foundation\Application;
@@ -19,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'admin'      => EnsureAdmin::class,
             'verify.mac' => VerifyMacAddress::class,
+            'active'     => EnsureActiveUser::class,
         ]);
 
         // Redirect unauthenticated requests to the correct login page:
