@@ -125,7 +125,10 @@
                                     </button>
                                 </td>
                                 <td class="px-3 py-3 text-right tabular-nums">{{ number_format($row->runs) }}</td>
-                                <td class="px-3 py-3 text-right tabular-nums">{{ number_format($row->accelerators) }}</td>
+                                <td class="px-3 py-3 text-right tabular-nums">
+                                    {{ number_format($row->accelerators) }}
+                                    <a href="{{ route('admin.users.usage', $row->id) }}" wire:navigate class="block text-xs text-ia-primary hover:underline">Dashboard</a>
+                                </td>
                                 <td class="px-3 py-3 text-right tabular-nums">{{ $fmtBytes($row->bytes) }}</td>
                                 <td class="px-5 py-3 text-right text-xs text-slate-400 whitespace-nowrap">{{ $fmtDate($row->last_used_at) }}</td>
                             </tr>

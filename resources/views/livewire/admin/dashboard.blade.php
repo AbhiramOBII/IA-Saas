@@ -1,126 +1,130 @@
+@php
+    $fmtBytes = fn ($b) => \App\Models\AcceleratorRun::formatBytes($b);
+@endphp
 <div>
 
-    {{-- ===== Stats Row ===== --}}
-    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 mb-8">
-
-        {{-- Total Users --}}
-        <div class="bg-ia-surface rounded-2xl border border-slate-100 shadow-sm p-5 flex items-start gap-4">
-            <div class="w-11 h-11 rounded-xl bg-ia-primary/10 flex items-center justify-center shrink-0">
-                <svg class="w-5 h-5 text-ia-primary" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"/>
-                </svg>
-            </div>
-            <div>
-                <p class="text-sm text-slate-500 font-medium">Total Users</p>
-                <p class="text-3xl font-bold text-ia-text mt-0.5">{{ $totalUsers }}</p>
-                <p class="text-xs text-slate-400 mt-1">All registered accounts</p>
-            </div>
+    {{-- ===== Header + period ===== --}}
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
+        <div>
+            <h2 class="text-lg font-semibold text-ia-text">Platform usage</h2>
+            <p class="text-sm text-slate-500 mt-0.5">
+                @if($totals['runs'])
+                    {{ number_format($totals['runs']) }} accelerator runs by {{ number_format($totals['users']) }} {{ Str::plural('user', $totals['users']) }} in the last {{ $days }} days.
+                @else
+                    No accelerator runs reported in the last {{ $days }} days.
+                @endif
+            </p>
         </div>
-
-        {{-- Rejected Users --}}
-        <div class="bg-ia-surface rounded-2xl border border-slate-100 shadow-sm p-5 flex items-start gap-4">
-            <div class="w-11 h-11 rounded-xl bg-ia-error/10 flex items-center justify-center shrink-0">
-                <svg class="w-5 h-5 text-ia-error" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/>
-                </svg>
-            </div>
-            <div>
-                <p class="text-sm text-slate-500 font-medium">Rejected Users</p>
-                <p class="text-3xl font-bold text-ia-text mt-0.5">{{ $rejectedUsers }}</p>
-                <p class="text-xs text-slate-400 mt-1">Manually blocked</p>
-            </div>
+        <div class="flex rounded-lg border border-slate-200 bg-white overflow-hidden text-sm shrink-0">
+            @foreach($periods as $val => $label)
+                <button wire:click="$set('days', {{ $val }})"
+                        class="px-3.5 py-2 transition {{ $days === $val ? 'bg-ia-primary text-white font-medium' : 'text-slate-500 hover:bg-slate-50' }}">
+                    {{ $label }}
+                </button>
+            @endforeach
         </div>
-
-        {{-- Approved Users --}}
-        <div class="bg-ia-surface rounded-2xl border border-slate-100 shadow-sm p-5 flex items-start gap-4">
-            <div class="w-11 h-11 rounded-xl bg-ia-success/10 flex items-center justify-center shrink-0">
-                <svg class="w-5 h-5 text-ia-success" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 01-1.043 3.296 3.745 3.745 0 01-3.296 1.043A3.745 3.745 0 0112 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 01-3.296-1.043 3.745 3.745 0 01-1.043-3.296A3.745 3.745 0 013 12c0-1.268.63-2.39 1.593-3.068a3.745 3.745 0 011.043-3.296 3.746 3.746 0 013.296-1.043A3.746 3.746 0 0112 3c1.268 0 2.39.63 3.068 1.593a3.746 3.746 0 013.296 1.043 3.746 3.746 0 011.043 3.296A3.745 3.745 0 0121 12z"/>
-                </svg>
-            </div>
-            <div>
-                <p class="text-sm text-slate-500 font-medium">Approved Users</p>
-                <p class="text-3xl font-bold text-ia-text mt-0.5">{{ $approvedUsers }}</p>
-                <p class="text-xs text-slate-400 mt-1">Welcome email sent</p>
-            </div>
-        </div>
-
-        {{-- Active API Tokens --}}
-        <div class="bg-ia-surface rounded-2xl border border-slate-100 shadow-sm p-5 flex items-start gap-4">
-            <div class="w-11 h-11 rounded-xl bg-ia-warning/10 flex items-center justify-center shrink-0">
-                <svg class="w-5 h-5 text-ia-warning" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z"/>
-                </svg>
-            </div>
-            <div>
-                <p class="text-sm text-slate-500 font-medium">Active API Tokens</p>
-                <p class="text-3xl font-bold text-ia-text mt-0.5">{{ $activeTokens }}</p>
-                <p class="text-xs text-slate-400 mt-1">Desktop app sessions</p>
-            </div>
-        </div>
-
     </div>
 
-    {{-- ===== Lower panels ===== --}}
-    <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+    {{-- ===== Usage KPIs ===== --}}
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 mb-6">
+        <x-usage.stat label="Accelerator runs" :value="number_format($totals['runs'])" :change="$change['runs']"
+                      :sub="'vs previous '.$days.' days'" />
+        <x-usage.stat label="Data processed" :value="$fmtBytes($totals['bytes'])" :change="$change['bytes']"
+                      :sub="number_format($totals['files']).' files'" />
+        <x-usage.stat label="Active users" :value="number_format($totals['users'])" :change="$change['users']"
+                      :sub="'of '.number_format($approvedUsers).' approved'" />
+        <x-usage.stat label="Success rate" :value="is_null($totals['success_rate']) ? '—' : $totals['success_rate'].'%'"
+                      :sub="number_format($totals['failed']).' failed runs'" />
+    </div>
 
-        {{-- Usage summary --}}
+    {{-- ===== Daily chart + top accelerators ===== --}}
+    <div class="grid grid-cols-1 xl:grid-cols-3 gap-5 mb-6">
         <div class="xl:col-span-2 bg-ia-surface rounded-2xl border border-slate-100 shadow-sm p-6">
             <div class="flex items-center justify-between mb-5">
-                <h2 class="text-base font-semibold text-ia-text">Usage Metrics</h2>
-                <span class="text-xs text-slate-400 bg-slate-100 px-2.5 py-1 rounded-full">Last 30 days</span>
+                <h3 class="text-base font-semibold text-ia-text">Runs per day</h3>
+                <a href="{{ route('admin.usage-metrics') }}" wire:navigate class="text-sm text-ia-primary hover:underline">Usage details</a>
             </div>
-            <div class="h-48 flex flex-col items-center justify-center rounded-xl bg-slate-50 border border-dashed border-slate-200">
-                <svg class="w-10 h-10 text-slate-300 mb-2" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"/>
-                </svg>
-                <p class="text-sm text-slate-400">Usage data will appear here</p>
-                <p class="text-xs text-slate-300 mt-1">Connect the desktop app to start logging</p>
-            </div>
+            <x-usage.daily-chart :days="$daily" />
         </div>
 
-        {{-- Platform status --}}
         <div class="bg-ia-surface rounded-2xl border border-slate-100 shadow-sm p-6">
-            <h2 class="text-base font-semibold text-ia-text mb-5">Platform Status</h2>
-            <ul class="space-y-4">
-                <li class="flex items-center justify-between">
-                    <span class="text-sm text-slate-500">API Endpoint</span>
-                    <span class="flex items-center gap-1.5 text-xs font-medium text-ia-success">
-                        <span class="w-2 h-2 rounded-full bg-ia-success inline-block animate-pulse"></span>
-                        Online
-                    </span>
-                </li>
-                <li class="flex items-center justify-between">
-                    <span class="text-sm text-slate-500">Email Service</span>
-                    <span class="flex items-center gap-1.5 text-xs font-medium text-ia-warning">
-                        <span class="w-2 h-2 rounded-full bg-ia-warning inline-block"></span>
-                        Not configured
-                    </span>
-                </li>
-                <li class="flex items-center justify-between">
-                    <span class="text-sm text-slate-500">Passport OAuth</span>
-                    <span class="flex items-center gap-1.5 text-xs font-medium text-ia-success">
-                        <span class="w-2 h-2 rounded-full bg-ia-success inline-block"></span>
-                        Active
-                    </span>
-                </li>
-                <li class="flex items-center justify-between">
-                    <span class="text-sm text-slate-500">Database</span>
-                    <span class="flex items-center gap-1.5 text-xs font-medium text-ia-success">
-                        <span class="w-2 h-2 rounded-full bg-ia-success inline-block"></span>
-                        Connected
-                    </span>
-                </li>
-            </ul>
-
-            <div class="mt-6 pt-4 border-t border-slate-100">
-                <p class="text-xs text-slate-400 leading-relaxed">
-                    Phase 1 — Auth & Admin foundation.<br>
-                    Desktop accelerator integration pending.
-                </p>
-            </div>
+            <h3 class="text-base font-semibold text-ia-text mb-5">Most used accelerators</h3>
+            <x-usage.accelerator-bars :rows="$accelerators" />
         </div>
-
     </div>
 
+    {{-- ===== Top users + recent runs ===== --}}
+    <div class="grid grid-cols-1 xl:grid-cols-5 gap-5 mb-8">
+        <div class="xl:col-span-2 bg-ia-surface rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100"><h3 class="text-base font-semibold text-ia-text">Top users</h3></div>
+            <ul class="divide-y divide-slate-100">
+                @forelse($topUsers as $u)
+                    <li>
+                        <a href="{{ route('admin.users.usage', $u->id) }}" wire:navigate class="flex items-center gap-3 px-6 py-3 hover:bg-slate-50/70">
+                            <span class="w-9 h-9 rounded-full bg-ia-primary/10 text-ia-primary font-semibold flex items-center justify-center shrink-0">{{ strtoupper(substr($u->name, 0, 1)) }}</span>
+                            <span class="min-w-0 flex-1">
+                                <span class="block text-sm font-medium text-ia-text truncate">{{ $u->name }}</span>
+                                <span class="block text-xs text-slate-400 truncate">{{ $u->organization ?: $u->email }}</span>
+                            </span>
+                            <span class="text-right shrink-0">
+                                <span class="block text-sm font-semibold tabular-nums">{{ number_format($u->runs) }} runs</span>
+                                <span class="block text-xs text-slate-400 tabular-nums">{{ $fmtBytes($u->bytes) }}</span>
+                            </span>
+                        </a>
+                    </li>
+                @empty
+                    <li class="px-6 py-10 text-center text-sm text-slate-400">No active users in this period.</li>
+                @endforelse
+            </ul>
+        </div>
+
+        <div class="xl:col-span-3 bg-ia-surface rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100"><h3 class="text-base font-semibold text-ia-text">Latest runs</h3></div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <tbody class="divide-y divide-slate-100">
+                        @forelse($recentRuns as $run)
+                            <tr>
+                                <td class="px-6 py-3">
+                                    <span class="block font-medium text-ia-text">{{ $run->accelerator?->name }}</span>
+                                    <a href="{{ route('admin.users.usage', $run->user_id) }}" wire:navigate class="text-xs text-slate-400 hover:text-ia-primary">{{ $run->user?->name }}</a>
+                                </td>
+                                <td class="px-3 py-3 text-right tabular-nums whitespace-nowrap">{{ $fmtBytes($run->bytes_processed) }}</td>
+                                <td class="px-3 py-3">
+                                    <span class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold capitalize
+                                        {{ $run->status === 'completed' ? 'bg-ia-success/10 text-ia-success' : ($run->status === 'failed' ? 'bg-ia-error/10 text-ia-error' : 'bg-slate-100 text-slate-500') }}">{{ $run->status }}</span>
+                                </td>
+                                <td class="px-6 py-3 text-right text-xs text-slate-400 whitespace-nowrap">{{ $run->started_at->diffForHumans() }}</td>
+                            </tr>
+                        @empty
+                            <tr><td class="px-6 py-10 text-center text-sm text-slate-400">
+                                No runs yet. They appear here once the desktop app sends them to <code>POST /api/usage/runs</code>.
+                            </td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    {{-- ===== Accounts ===== --}}
+    <h3 class="text-sm font-semibold text-slate-500 mb-3">Accounts and all-time totals</h3>
+    <div class="grid grid-cols-2 xl:grid-cols-5 gap-4">
+        @foreach([
+            ['Registered users', number_format($totalUsers), route('admin.users')],
+            ['Awaiting approval', number_format($pendingUsers), route('admin.users', ['filter' => 'pending'])],
+            ['Active desktop sessions', number_format($activeTokens), null],
+            ['Runs, all time', number_format($allTime['runs']), route('admin.usage-metrics', ['period' => 'all'])],
+            ['Data, all time', $fmtBytes($allTime['bytes']), route('admin.usage-metrics', ['period' => 'all'])],
+        ] as [$label, $value, $href])
+            <div class="bg-ia-surface rounded-xl border border-slate-100 px-4 py-3">
+                <p class="text-xs text-slate-500">{{ $label }}</p>
+                @if($href)
+                    <a href="{{ $href }}" wire:navigate class="text-xl font-bold text-ia-text hover:text-ia-primary">{{ $value }}</a>
+                @else
+                    <p class="text-xl font-bold text-ia-text">{{ $value }}</p>
+                @endif
+            </div>
+        @endforeach
+    </div>
 </div>

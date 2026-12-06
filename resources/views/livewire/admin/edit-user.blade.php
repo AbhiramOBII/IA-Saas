@@ -29,7 +29,9 @@
                 default       => 'bg-slate-100 text-slate-500',
             };
         @endphp
-        <span class="ml-auto inline-block px-3 py-1 rounded-full text-xs font-semibold capitalize {{ $badge }}">
+        <a href="{{ route('admin.users.usage', $user->id) }}" wire:navigate
+           class="ml-auto text-sm text-ia-primary hover:underline whitespace-nowrap">View usage</a>
+        <span class="inline-block px-3 py-1 rounded-full text-xs font-semibold capitalize {{ $badge }}">
             {{ $user->status }}
         </span>
     </div>

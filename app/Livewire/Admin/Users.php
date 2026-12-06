@@ -6,6 +6,7 @@ use App\Mail\WelcomeApproved;
 use App\Models\User;
 use Illuminate\Support\Facades\Mail;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -13,7 +14,10 @@ class Users extends Component
 {
     use WithPagination;
 
+    #[Url]
     public string $search    = '';
+
+    #[Url]
     public string $filter    = 'all'; // all | pending | approved | disabled | deactivated | rejected
 
     public ?string $flash    = null;

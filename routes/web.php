@@ -4,6 +4,7 @@ use App\Livewire\Admin\Dashboard;
 use App\Livewire\Admin\EditUser;
 use App\Livewire\Admin\Settings;
 use App\Livewire\Admin\UsageMetrics;
+use App\Livewire\Admin\UserUsage;
 use App\Livewire\Admin\Users as AdminUsers;
 use App\Livewire\Auth\Login;
 use App\Livewire\Auth\Register;
@@ -58,6 +59,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/dashboard',     Dashboard::class)->name('dashboard');
         Route::get('/users',              AdminUsers::class)->name('users');
         Route::get('/users/{id}/edit',    EditUser::class)->name('users.edit');
+        Route::get('/users/{id}/usage',   UserUsage::class)->name('users.usage');
         Route::get('/usage-metrics', UsageMetrics::class)->name('usage-metrics');
         Route::get('/settings',      Settings::class)->name('settings');
     });
