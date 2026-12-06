@@ -396,6 +396,21 @@
                 <span class="badge method-get">GET</span>
             </a>
         </div>
+        <div class="nav-section">
+            <div class="nav-section-label">Usage</div>
+            <a href="#usage-push">
+                Push Usage 🔒
+                <span class="badge method-post">POST</span>
+            </a>
+            <a href="#usage-summary">
+                Usage Summary 🔒
+                <span class="badge method-get">GET</span>
+            </a>
+            <a href="#usage-runs">
+                Run History 🔒
+                <span class="badge method-get">GET</span>
+            </a>
+        </div>
     </nav>
 
     <footer>
@@ -508,6 +523,16 @@
                     <td><span class="status s-401">401</span> <code style="font-size:10px">mac_unbound</code></td>
                     <td>Unbound Token</td>
                     <td>Token has no MAC binding. Token is revoked. Log in again.</td>
+                </tr>
+                <tr>
+                    <td><span class="status s-403">403</span> <code style="font-size:10px">account_inactive</code></td>
+                    <td>Account Inactive</td>
+                    <td>The account was disabled, deactivated or otherwise made inactive after login. The token is revoked.</td>
+                </tr>
+                <tr>
+                    <td><span class="status s-401">429</span></td>
+                    <td>Too Many Requests</td>
+                    <td>Rate limit hit: login allows 5 attempts a minute per email; authenticated calls allow 60 a minute. Wait for the <code>Retry-After</code> seconds.</td>
                 </tr>
                 <tr>
                     <td><span class="status s-422">422</span> <code style="font-size:10px">mac_missing</code></td>
@@ -758,6 +783,289 @@
         </div>
     </div>
 
+    <!-- ── USAGE: PUSH RUNS ── -->
+    <div class="section" id="usage-push">
+        <h2 class="section-title">Push Usage</h2>
+        <p class="section-desc">Reports finished accelerator runs: which accelerator was used, how many times (one entry per run) and how much data it processed. Send runs in batches of up to 100. Safe to retry.</p>
+        <div class="endpoint">
+            <div class="endpoint-header">
+                <span class="method method-POST">POST</span>
+                <span class="endpoint-path">/api/usage/runs</span>
+                <span class="auth-pill">🔒 Requires Auth</span>
+            </div>
+            <div class="endpoint-body">
+                <div class="callout callout-info">
+                    <span><strong>Recommended client behaviour:</strong> write each finished run to a local queue with a generated <code>run_id</code>, then push the queue in batches (for example every few minutes and on app exit). Remove runs from the queue once they appear in <code>run_ids.created</code> or <code>run_ids.duplicates</code>. On a network error or 5xx, keep them and retry later. On 422, fix or drop the invalid run reported in <code>errors</code> (keys look like <code>runs.3.bytes_processed</code>).</span>
+                </div>
+                <table class="fields-table">
+                    <thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead>
+                    <tbody>
+                            <tr>
+                                <td><span class="field-name">runs</span><span class="required">*</span></td>
+                                <td><span class="field-type">array</span></td>
+                                <td>1 to 100 finished runs. The whole batch is rejected (422) if any run is invalid, and nothing is saved.</td>
+                            </tr>
+                            <tr>
+                                <td><span class="field-name">runs[].run_id</span><span class="required">*</span></td>
+                                <td><span class="field-type">string</span></td>
+                                <td>Id the desktop app generates for the run (max 64 chars), e.g. a UUID or <code>RUN-1047</code>. Unique per user: re-sending a run with the same id is ignored, so a failed upload can safely be retried.</td>
+                            </tr>
+                            <tr>
+                                <td><span class="field-name">runs[].accelerator.key</span><span class="required">*</span></td>
+                                <td><span class="field-type">string</span></td>
+                                <td>Stable identifier of the accelerator: lowercase letters, digits, <code>.</code> <code>_</code> <code>-</code> (e.g. <code>zorvian-data-mapper</code>). New keys are registered automatically.</td>
+                            </tr>
+                            <tr>
+                                <td><span class="field-name">runs[].accelerator.name</span><span class="required">*</span></td>
+                                <td><span class="field-type">string</span></td>
+                                <td>Display name, e.g. <code>Zorvian Data Mapper</code>. The latest name sent is kept.</td>
+                            </tr>
+                            <tr>
+                                <td><span class="field-name">runs[].accelerator.category</span></td>
+                                <td><span class="field-type">string</span></td>
+                                <td>Category, e.g. <code>Analytics</code>.</td>
+                            </tr>
+                            <tr>
+                                <td><span class="field-name">runs[].accelerator.version</span></td>
+                                <td><span class="field-type">string</span></td>
+                                <td>Accelerator version used for the run.</td>
+                            </tr>
+                            <tr>
+                                <td><span class="field-name">runs[].status</span><span class="required">*</span></td>
+                                <td><span class="field-type">string</span></td>
+                                <td><code>completed</code>, <code>failed</code> or <code>cancelled</code>. Send runs only once they have finished.</td>
+                            </tr>
+                            <tr>
+                                <td><span class="field-name">runs[].started_at</span><span class="required">*</span></td>
+                                <td><span class="field-type">ISO 8601</span></td>
+                                <td>When the run started, with a time zone (e.g. <code>2026-09-07T10:42:00+05:30</code>). Stored in UTC. Cannot be in the future.</td>
+                            </tr>
+                            <tr>
+                                <td><span class="field-name">runs[].bytes_processed</span><span class="required">*</span></td>
+                                <td><span class="field-type">integer</span></td>
+                                <td>Total size of the input file(s) in bytes.</td>
+                            </tr>
+                            <tr>
+                                <td><span class="field-name">runs[].files_count</span></td>
+                                <td><span class="field-type">integer</span></td>
+                                <td>Number of files processed in the run. Default <code>1</code>.</td>
+                            </tr>
+                            <tr>
+                                <td><span class="field-name">runs[].duration_ms</span></td>
+                                <td><span class="field-type">integer</span></td>
+                                <td>Run duration in milliseconds.</td>
+                            </tr>
+                            <tr>
+                                <td><span class="field-name">runs[].input_file_name</span></td>
+                                <td><span class="field-type">string</span></td>
+                                <td>Input file name (no path).</td>
+                            </tr>
+                            <tr>
+                                <td><span class="field-name">runs[].output_file_name</span></td>
+                                <td><span class="field-type">string</span></td>
+                                <td>Output file name (no path).</td>
+                            </tr>
+                            <tr>
+                                <td><span class="field-name">runs[].app_version</span></td>
+                                <td><span class="field-type">string</span></td>
+                                <td>Desktop app version.</td>
+                            </tr>
+                    </tbody>
+                </table>
+                <div class="code-block">
+                    <div class="code-block-header">
+                        <span class="code-lang">Example Request</span>
+                        <button class="code-copy" onclick="copyCode(this)">Copy</button>
+                    </div>
+<pre>POST /api/usage/runs
+Authorization: Bearer eyJ0eXAiOiJKV1...
+X-Mac-Address: AA:BB:CC:DD:EE:FF
+Content-Type: application/json
+Accept: application/json
+
+{
+  &quot;runs&quot;: [
+    {
+      &quot;run_id&quot;: &quot;7f9c2b1e-4d3a-4c55-9a51-0b8e2f6d1a10&quot;,
+      &quot;accelerator&quot;: {
+        &quot;key&quot;: &quot;zorvian-data-mapper&quot;,
+        &quot;name&quot;: &quot;Zorvian Data Mapper&quot;,
+        &quot;category&quot;: &quot;Analytics&quot;,
+        &quot;version&quot;: &quot;2.1&quot;
+      },
+      &quot;status&quot;: &quot;completed&quot;,
+      &quot;started_at&quot;: &quot;2026-09-07T10:42:00+05:30&quot;,
+      &quot;duration_ms&quot;: 202000,
+      &quot;files_count&quot;: 1,
+      &quot;bytes_processed&quot;: 19293798,
+      &quot;input_file_name&quot;: &quot;sales_Q3_2026.csv&quot;,
+      &quot;output_file_name&quot;: &quot;sales_Q3_2026_mapped.csv&quot;,
+      &quot;app_version&quot;: &quot;1.1.0&quot;
+    }
+  ]
+}</pre>
+                </div>
+                <div class="code-block">
+                    <div class="code-block-header">
+                        <span class="code-lang">201 — Created (200 if every run was a duplicate)</span>
+                        <button class="code-copy" onclick="copyCode(this)">Copy</button>
+                    </div>
+<pre>{
+  &quot;message&quot;: &quot;Usage recorded.&quot;,
+  &quot;received&quot;: 1,
+  &quot;created&quot;: 1,
+  &quot;duplicates&quot;: 0,
+  &quot;run_ids&quot;: {
+    &quot;created&quot;: [&quot;7f9c2b1e-4d3a-4c55-9a51-0b8e2f6d1a10&quot;],
+    &quot;duplicates&quot;: []
+  }
+}</pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── USAGE: SUMMARY ── -->
+    <div class="section" id="usage-summary">
+        <h2 class="section-title">Usage Summary</h2>
+        <p class="section-desc">Totals for the signed-in user, overall and per accelerator. Useful for the desktop Dashboard and Usage History tiles.</p>
+        <div class="endpoint">
+            <div class="endpoint-header">
+                <span class="method method-GET">GET</span>
+                <span class="endpoint-path">/api/usage/summary</span>
+                <span class="auth-pill">🔒 Requires Auth</span>
+            </div>
+            <div class="endpoint-body">
+                <table class="fields-table">
+                    <thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead>
+                    <tbody>
+                            <tr>
+                                <td><span class="field-name">period</span></td>
+                                <td><span class="field-type">query</span></td>
+                                <td><code>today</code>, <code>week</code>, <code>month</code> (default) or <code>all</code>.</td>
+                            </tr>
+                    </tbody>
+                </table>
+                <div class="code-block">
+                    <div class="code-block-header">
+                        <span class="code-lang">Example Request</span>
+                        <button class="code-copy" onclick="copyCode(this)">Copy</button>
+                    </div>
+<pre>GET /api/usage/summary?period=month
+Authorization: Bearer eyJ0eXAiOiJKV1...
+X-Mac-Address: AA:BB:CC:DD:EE:FF
+Accept: application/json</pre>
+                </div>
+                <div class="code-block">
+                    <div class="code-block-header">
+                        <span class="code-lang">200 — Success</span>
+                        <button class="code-copy" onclick="copyCode(this)">Copy</button>
+                    </div>
+<pre>{
+  &quot;period&quot;: &quot;month&quot;,
+  &quot;totals&quot;: {
+    &quot;runs&quot;: 147,
+    &quot;completed&quot;: 129,
+    &quot;failed&quot;: 18,
+    &quot;files_processed&quot;: 152,
+    &quot;bytes_processed&quot;: 4509715660,
+    &quot;accelerators_used&quot;: 9
+  },
+  &quot;accelerators&quot;: [
+    {
+      &quot;key&quot;: &quot;zorvian-data-mapper&quot;,
+      &quot;name&quot;: &quot;Zorvian Data Mapper&quot;,
+      &quot;category&quot;: &quot;Analytics&quot;,
+      &quot;runs&quot;: 30,
+      &quot;completed&quot;: 25,
+      &quot;files_processed&quot;: 31,
+      &quot;bytes_processed&quot;: 552337408,
+      &quot;last_used_at&quot;: &quot;2026-09-07T05:12:00+00:00&quot;
+    }
+  ]
+}</pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── USAGE: HISTORY ── -->
+    <div class="section" id="usage-runs">
+        <h2 class="section-title">Run History</h2>
+        <p class="section-desc">The signed-in user's runs, newest first, as stored on the server.</p>
+        <div class="endpoint">
+            <div class="endpoint-header">
+                <span class="method method-GET">GET</span>
+                <span class="endpoint-path">/api/usage/runs</span>
+                <span class="auth-pill">🔒 Requires Auth</span>
+            </div>
+            <div class="endpoint-body">
+                <table class="fields-table">
+                    <thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead>
+                    <tbody>
+                            <tr>
+                                <td><span class="field-name">period</span></td>
+                                <td><span class="field-type">query</span></td>
+                                <td><code>today</code>, <code>week</code>, <code>month</code> (default) or <code>all</code>.</td>
+                            </tr>
+                            <tr>
+                                <td><span class="field-name">status</span></td>
+                                <td><span class="field-type">query</span></td>
+                                <td><code>completed</code>, <code>failed</code> or <code>cancelled</code>.</td>
+                            </tr>
+                            <tr>
+                                <td><span class="field-name">accelerator</span></td>
+                                <td><span class="field-type">query</span></td>
+                                <td>Accelerator key.</td>
+                            </tr>
+                            <tr>
+                                <td><span class="field-name">per_page</span></td>
+                                <td><span class="field-type">query</span></td>
+                                <td>1–100, default 20.</td>
+                            </tr>
+                            <tr>
+                                <td><span class="field-name">page</span></td>
+                                <td><span class="field-type">query</span></td>
+                                <td>Page number, default 1.</td>
+                            </tr>
+                    </tbody>
+                </table>
+                <div class="code-block">
+                    <div class="code-block-header">
+                        <span class="code-lang">Example Request</span>
+                        <button class="code-copy" onclick="copyCode(this)">Copy</button>
+                    </div>
+<pre>GET /api/usage/runs?period=all&amp;status=completed&amp;page=1
+Authorization: Bearer eyJ0eXAiOiJKV1...
+X-Mac-Address: AA:BB:CC:DD:EE:FF
+Accept: application/json</pre>
+                </div>
+                <div class="code-block">
+                    <div class="code-block-header">
+                        <span class="code-lang">200 — Success</span>
+                        <button class="code-copy" onclick="copyCode(this)">Copy</button>
+                    </div>
+<pre>{
+  &quot;data&quot;: [
+    {
+      &quot;run_id&quot;: &quot;7f9c2b1e-4d3a-4c55-9a51-0b8e2f6d1a10&quot;,
+      &quot;accelerator&quot;: { &quot;key&quot;: &quot;zorvian-data-mapper&quot;, &quot;name&quot;: &quot;Zorvian Data Mapper&quot;, &quot;category&quot;: &quot;Analytics&quot;, &quot;version&quot;: &quot;2.1&quot; },
+      &quot;status&quot;: &quot;completed&quot;,
+      &quot;started_at&quot;: &quot;2026-09-07T05:12:00+00:00&quot;,
+      &quot;duration_ms&quot;: 202000,
+      &quot;files_count&quot;: 1,
+      &quot;bytes_processed&quot;: 19293798,
+      &quot;input_file_name&quot;: &quot;sales_Q3_2026.csv&quot;,
+      &quot;output_file_name&quot;: &quot;sales_Q3_2026_mapped.csv&quot;
+    }
+  ],
+  &quot;meta&quot;: { &quot;current_page&quot;: 1, &quot;last_page&quot;: 8, &quot;per_page&quot;: 20, &quot;total&quot;: 147 }
+}</pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- ── CHANGELOG ── -->
     <div class="section" id="changelog">
         <h2 class="section-title">Changelog</h2>
@@ -765,12 +1073,35 @@
 
         <div style="border:1px solid var(--border);border-radius:14px;overflow:hidden;">
 
+            <!-- v1.3.0 -->
+            <div style="padding:20px 24px;border-bottom:1px solid var(--border);">
+                <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
+                    <span style="font-family:monospace;font-size:13px;font-weight:700;color:var(--primary);">v1.3.0</span>
+                    <span style="font-size:12px;color:var(--text-muted);">6 Dec 2026</span>
+                    <span style="margin-left:auto;font-size:10px;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(22,163,74,.1);color:var(--success);border:1px solid rgba(22,163,74,.25);">Latest</span>
+                </div>
+                <ul style="list-style:none;display:flex;flex-direction:column;gap:8px;">
+                    <li style="display:flex;gap:10px;font-size:13px;">
+                        <span style="color:var(--primary);font-weight:700;shrink:0;">new</span>
+                        <span><code>POST /api/usage/runs</code>, <code>GET /api/usage/summary</code> and <code>GET /api/usage/runs</code> for accelerator usage tracking.</span>
+                    </li>
+                    <li style="display:flex;gap:10px;font-size:13px;">
+                        <span style="color:#D97706;font-weight:700;shrink:0;">change</span>
+                        <span>Every authenticated call now checks the account is still active and returns <code>403 account_inactive</code> (token revoked) if not.</span>
+                    </li>
+                    <li style="display:flex;gap:10px;font-size:13px;">
+                        <span style="color:#D97706;font-weight:700;shrink:0;">change</span>
+                        <span>Rate limits: login 5/min per email + IP, authenticated calls 60/min per user (<code>429</code>).</span>
+                    </li>
+                </ul>
+            </div>
+
             <!-- v1.2.0 -->
             <div style="padding:20px 24px;border-bottom:1px solid var(--border);">
                 <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
                     <span style="font-family:monospace;font-size:13px;font-weight:700;color:var(--primary);">v1.2.0</span>
                     <span style="font-size:12px;color:var(--text-muted);">21 Sep 2026</span>
-                    <span style="margin-left:auto;font-size:10px;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(22,163,74,.1);color:var(--success);border:1px solid rgba(22,163,74,.25);">Latest</span>
+                    
                 </div>
                 <ul style="list-style:none;display:flex;flex-direction:column;gap:8px;">
                     <li style="display:flex;gap:10px;font-size:13px;">

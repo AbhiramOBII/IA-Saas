@@ -38,6 +38,11 @@ class User extends Authenticatable implements MustVerifyEmail
         ];
     }
 
+    public function acceleratorRuns(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(AcceleratorRun::class);
+    }
+
     /** Only approved, email-verified users may use the desktop app. */
     public function isActive(): bool
     {

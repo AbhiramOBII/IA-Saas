@@ -3,8 +3,9 @@
 Web backend for the **Intelligent Accelerators** desktop app.
 
 - **Sign-up** (`/register`): users register, confirm their email with a 6-digit code (`/verify-email`) and are approved automatically. A welcome email carries the desktop app download link (`APP_DOWNLOAD_URL`).
-- **Admin panel** (`/admin`): dashboard, user management (approve, disable, enable, deactivate, edit). Usage Metrics and Settings are placeholders.
+- **Admin panel** (`/admin`): dashboard, user management (approve, disable, enable, deactivate, edit). Settings is a placeholder.
 - **Desktop API** (`/api/auth/*`): login, refresh, logout and `me`. Tokens are Passport personal access tokens bound to the device's MAC address. See `public/api-docs.html`.
+- **Usage tracking** (`/api/usage/*`): the desktop app pushes finished accelerator runs (accelerator, status, files, bytes processed) in retry-safe batches; users can read their own summary and history. Admins see totals per accelerator and per user under **Usage Metrics**.
 
 ## Stack
 

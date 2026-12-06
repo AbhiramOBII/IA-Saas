@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\UsageController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -33,3 +34,23 @@ Route::prefix('auth')->name('api.auth.')->group(function () {
     });
 
 });
+
+/*
+|--------------------------------------------------------------------------
+| Usage tracking  (prefix: /api/usage)   [auth:api + verify.mac + active]
+|--------------------------------------------------------------------------
+|
+|  POST   /api/usage/runs     - Push a batch of finished accelerator runs
+|  GET    /api/usage/runs     - The user's run history (paginated)
+|  GET    /api/usage/summary  - The user's totals per accelerator
+|
+*/
+
+Route::prefix('usage')
+    ->name('api.usage.')
+    ->middleware(['auth:api', 'verify.mac', 'active', 'throttle:api'])
+    ->group(function () {
+        Route::post('/runs',   [UsageController::class, 'store'])->name('runs.store');
+        Route::get('/runs',    [UsageController::class, 'index'])->name('runs.index');
+        Route::get('/summary', [UsageController::class, 'summary'])->name('summary');
+    });
