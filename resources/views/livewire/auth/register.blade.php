@@ -136,22 +136,13 @@
 
             {{-- Strength meter --}}
             <div id="password-strength" class="mt-2" x-show="pw.length > 0" style="display: none" x-transition.opacity>
-                <div class="flex items-center gap-3">
-                    <div class="flex-1 grid grid-cols-4 gap-1.5" aria-hidden="true">
-                        <template x-for="i in 4" :key="i">
-                            <div class="h-1.5 rounded-full transition-colors duration-200"
-                                 :class="i > score ? 'bg-slate-200'
-                                       : score === 1 ? 'bg-ia-error'
-                                       : score === 2 ? 'bg-ia-warning'
-                                       : score === 3 ? 'bg-ia-accent'
-                                       : 'bg-ia-success'"></div>
-                        </template>
-                    </div>
-                    <span class="text-xs font-semibold w-12 text-right" aria-live="polite"
+                <p class="text-xs text-slate-500" aria-live="polite">
+                    Password strength:
+                    <span class="font-semibold"
                           :class="score === 1 ? 'text-ia-error' : score === 2 ? 'text-ia-warning' : score === 3 ? 'text-ia-accent' : 'text-ia-success'"
                           x-text="label"></span>
-                </div>
-                <ul class="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+                </p>
+                <ul class="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
                     <template x-for="item in [
                         { ok: checks.length, text: 'At least 8 characters' },
                         { ok: checks.cases,  text: 'Upper and lower case' },
