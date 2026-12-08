@@ -10,6 +10,7 @@ use App\Livewire\Auth\Login;
 use App\Livewire\Auth\Register;
 use App\Livewire\Auth\Verified;
 use App\Livewire\Auth\VerifyOtp;
+use App\Http\Controllers\ApiDocsController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -19,6 +20,15 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 Route::get('/', fn () => redirect()->route('register'));
+
+/*
+|--------------------------------------------------------------------------
+| API reference  (base URL in the examples comes from APP_URL)
+|--------------------------------------------------------------------------
+*/
+Route::get('/api-docs', [ApiDocsController::class, 'page'])->name('api-docs');
+Route::get('/api-docs.html', [ApiDocsController::class, 'page']);
+Route::get('/openapi.yaml', [ApiDocsController::class, 'spec'])->name('api-docs.spec');
 
 /*
 |--------------------------------------------------------------------------

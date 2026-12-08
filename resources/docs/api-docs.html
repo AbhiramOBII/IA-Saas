@@ -826,9 +826,8 @@ const ERR=[['401','none','Token missing, invalid, expired or revoked (<code>Unau
 document.getElementById('err-rows').innerHTML=ERR.map(r=>`<tr><td class="f">${r[0]}</td><td class="t">${r[1]==='none'?'—':r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('');
 document.getElementById('spec-pre').textContent=document.getElementById('spec').textContent.trim();
 const base=document.getElementById('base');
-const fill=()=>{const b=(base.value.trim()||'http://127.0.0.1:8000/api').replace(/\/+$/,'');document.querySelectorAll('pre[data-raw]').forEach(p=>{p.textContent=p.dataset.raw.split('{BASE}').join(b)})};
-try{const s=localStorage.getItem('ia-api-base');if(s)base.value=s}catch(e){}
-base.addEventListener('input',()=>{fill();try{localStorage.setItem('ia-api-base',base.value)}catch(e){}});
+const fill=()=>{const b=(base.value.trim()||base.defaultValue).replace(/\/+$/,'');document.querySelectorAll('pre[data-raw]').forEach(p=>{p.textContent=p.dataset.raw.split('{BASE}').join(b)})};
+base.addEventListener('input',fill);
 fill();
 document.addEventListener('click',ev=>{const b=ev.target.closest('button.copy');if(!b)return;const t=document.getElementById(b.dataset.copy).textContent;const done=ok=>{b.textContent=ok?'Copied':'Select and copy';setTimeout(()=>b.textContent='Copy',1600)};try{navigator.clipboard.writeText(t).then(()=>done(1),()=>done(0))}catch(e){done(0)}});
 }
