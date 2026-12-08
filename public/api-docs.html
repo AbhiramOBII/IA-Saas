@@ -1,1215 +1,837 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>API Reference — Intelligent Accelerators</title>
-    <style>
-        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-        :root {
-            --primary:      #3F51B5;
-            --primary-dark: #303F9F;
-            --accent:       #06B6D4;
-            --bg-dark:      #0F172A;
-            --bg:           #F8FAFC;
-            --surface:      #FFFFFF;
-            --text:         #0F172A;
-            --text-muted:   #64748B;
-            --border:       #E2E8F0;
-            --success:      #16A34A;
-            --warning:      #D97706;
-            --error:        #DC2626;
-            --sidebar-w:    260px;
-        }
-
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: var(--bg);
-            color: var(--text);
-            display: flex;
-            min-height: 100vh;
-            font-size: 14px;
-            line-height: 1.6;
-        }
-
-        /* ── SIDEBAR ── */
-        aside {
-            width: var(--sidebar-w);
-            background: var(--bg-dark);
-            position: fixed;
-            inset: 0 auto 0 0;
-            overflow-y: auto;
-            display: flex;
-            flex-direction: column;
-            z-index: 10;
-        }
-
-        .sidebar-brand {
-            padding: 24px 20px 20px;
-            border-bottom: 1px solid rgba(255,255,255,.08);
-        }
-
-        .sidebar-brand img {
-            height: 32px;
-            width: auto;
-        }
-
-        .sidebar-brand-fallback {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .sidebar-brand-fallback .icon {
-            width: 36px; height: 36px;
-            border-radius: 10px;
-            background: var(--accent);
-            display: flex; align-items: center; justify-content: center;
-        }
-
-        .sidebar-brand-fallback .icon svg { width: 18px; height: 18px; color: #fff; }
-        .sidebar-brand-fallback .name { color: #fff; font-weight: 600; font-size: 13px; line-height: 1.3; }
-        .sidebar-brand-fallback .sub  { color: var(--accent); font-size: 10px; font-weight: 500; letter-spacing: .05em; text-transform: uppercase; }
-
-        .sidebar-badge {
-            margin: 16px 20px 0;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            background: rgba(6,182,212,.15);
-            color: var(--accent);
-            font-size: 10px;
-            font-weight: 600;
-            letter-spacing: .08em;
-            text-transform: uppercase;
-            padding: 4px 10px;
-            border-radius: 99px;
-            border: 1px solid rgba(6,182,212,.3);
-        }
-
-        .sidebar-badge::before {
-            content: '';
-            width: 6px; height: 6px;
-            border-radius: 50%;
-            background: var(--accent);
-            animation: pulse 2s ease-in-out infinite;
-        }
-
-        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
-
-        nav { padding: 20px 12px; flex: 1; }
-
-        .nav-section { margin-bottom: 24px; }
-
-        .nav-section-label {
-            color: rgba(255,255,255,.35);
-            font-size: 10px;
-            font-weight: 700;
-            letter-spacing: .12em;
-            text-transform: uppercase;
-            padding: 0 8px;
-            margin-bottom: 6px;
-        }
-
-        nav a {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            padding: 7px 10px;
-            border-radius: 8px;
-            color: rgba(255,255,255,.6);
-            text-decoration: none;
-            font-size: 13px;
-            transition: all .15s;
-            margin-bottom: 2px;
-        }
-
-        nav a:hover { background: rgba(255,255,255,.07); color: #fff; }
-
-        nav a .badge {
-            margin-left: auto;
-            font-size: 9px;
-            font-weight: 700;
-            padding: 2px 6px;
-            border-radius: 4px;
-            letter-spacing: .04em;
-        }
-
-        nav a .method-post   { background: rgba(251,191,36,.15); color: #FBBF24; }
-        nav a .method-get    { background: rgba(52,211,153,.15);  color: #34D399; }
-
-        aside footer {
-            padding: 16px 20px;
-            border-top: 1px solid rgba(255,255,255,.08);
-            color: rgba(255,255,255,.25);
-            font-size: 11px;
-        }
-
-        aside footer a { color: rgba(255,255,255,.4); text-decoration: none; }
-        aside footer a:hover { color: rgba(255,255,255,.7); }
-
-        /* ── MAIN ── */
-        main {
-            margin-left: var(--sidebar-w);
-            flex: 1;
-            padding: 48px 48px 80px;
-            max-width: 900px;
-        }
-
-        /* ── HEADER ── */
-        .page-header { margin-bottom: 40px; padding-bottom: 32px; border-bottom: 1px solid var(--border); }
-        .page-header h1 { font-size: 28px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
-        .page-header p  { color: var(--text-muted); font-size: 15px; }
-
-        .meta-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
-        .chip {
-            display: inline-flex; align-items: center; gap: 6px;
-            padding: 4px 12px; border-radius: 99px;
-            font-size: 12px; font-weight: 500;
-            border: 1px solid;
-        }
-        .chip-blue   { background: rgba(63,81,181,.08); color: var(--primary); border-color: rgba(63,81,181,.2); }
-        .chip-cyan   { background: rgba(6,182,212,.08); color: #0891B2;        border-color: rgba(6,182,212,.2); }
-        .chip-slate  { background: #F1F5F9;             color: var(--text-muted); border-color: var(--border); }
-
-        /* ── SECTION ── */
-        .section { margin-bottom: 56px; }
-        .section-title { font-size: 20px; font-weight: 700; margin-bottom: 4px; color: var(--text); }
-        .section-desc  { color: var(--text-muted); margin-bottom: 24px; font-size: 14px; }
-
-        /* ── ENDPOINT CARD ── */
-        .endpoint {
-            background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: 14px;
-            overflow: hidden;
-            margin-bottom: 24px;
-        }
-
-        .endpoint-header {
-            display: flex; align-items: center; gap: 14px;
-            padding: 16px 20px;
-            border-bottom: 1px solid var(--border);
-            cursor: pointer;
-            user-select: none;
-        }
-
-        .endpoint-header:hover { background: #FAFBFC; }
-
-        .method {
-            font-family: 'SFMono-Regular', Consolas, monospace;
-            font-size: 11px; font-weight: 800;
-            padding: 4px 10px; border-radius: 6px;
-            letter-spacing: .06em;
-            min-width: 52px; text-align: center;
-        }
-
-        .method-POST { background: rgba(251,191,36,.12); color: #92400E; border: 1px solid rgba(251,191,36,.3); }
-        .method-GET  { background: rgba(52,211,153,.12); color: #065F46; border: 1px solid rgba(52,211,153,.3); }
-
-        .endpoint-path {
-            font-family: 'SFMono-Regular', Consolas, monospace;
-            font-size: 13px; font-weight: 600;
-            color: var(--text);
-        }
-
-        .endpoint-summary { margin-left: auto; color: var(--text-muted); font-size: 12px; }
-
-        .auth-pill {
-            font-size: 10px; font-weight: 600;
-            padding: 2px 8px; border-radius: 99px;
-            background: rgba(63,81,181,.1); color: var(--primary);
-            border: 1px solid rgba(63,81,181,.2);
-        }
-
-        .endpoint-body { padding: 20px; }
-
-        /* ── TABS ── */
-        .tabs { display: flex; gap: 4px; margin-bottom: 16px; }
-        .tab {
-            padding: 6px 14px; border-radius: 8px;
-            font-size: 12px; font-weight: 500;
-            cursor: pointer; border: 1px solid transparent;
-            color: var(--text-muted);
-            background: none;
-        }
-        .tab.active { background: var(--bg); border-color: var(--border); color: var(--text); }
-
-        .tab-panel { display: none; }
-        .tab-panel.active { display: block; }
-
-        /* ── FIELDS TABLE ── */
-        .fields-table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
-        .fields-table th {
-            text-align: left; font-size: 11px; font-weight: 600;
-            letter-spacing: .06em; text-transform: uppercase;
-            color: var(--text-muted); padding: 8px 12px;
-            background: var(--bg); border-bottom: 1px solid var(--border);
-        }
-        .fields-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 13px; vertical-align: top; }
-        .fields-table tr:last-child td { border-bottom: none; }
-
-        .field-name { font-family: 'SFMono-Regular', Consolas, monospace; font-weight: 600; color: var(--primary); }
-        .field-type { font-family: 'SFMono-Regular', Consolas, monospace; color: var(--text-muted); font-size: 12px; }
-        .required { color: var(--error); font-size: 10px; font-weight: 700; margin-left: 4px; }
-
-        /* ── CODE BLOCK ── */
-        .code-block {
-            background: #0F172A;
-            border-radius: 10px;
-            overflow: hidden;
-            margin-bottom: 16px;
-        }
-
-        .code-block-header {
-            display: flex; align-items: center; justify-content: space-between;
-            padding: 10px 14px;
-            background: rgba(255,255,255,.04);
-            border-bottom: 1px solid rgba(255,255,255,.06);
-        }
-
-        .code-lang {
-            font-size: 11px; font-weight: 600;
-            letter-spacing: .06em; text-transform: uppercase;
-            color: rgba(255,255,255,.4);
-        }
-
-        .code-copy {
-            font-size: 11px; color: rgba(255,255,255,.4);
-            cursor: pointer; background: none; border: none;
-            padding: 2px 8px; border-radius: 4px;
-            transition: all .15s;
-        }
-
-        .code-copy:hover { background: rgba(255,255,255,.08); color: rgba(255,255,255,.8); }
-
-        pre {
-            padding: 16px;
-            overflow-x: auto;
-            font-family: 'SFMono-Regular', Consolas, 'Courier New', monospace;
-            font-size: 12.5px;
-            line-height: 1.7;
-            color: #E2E8F0;
-        }
-
-        .k  { color: #94A3B8; }   /* keywords */
-        .s  { color: #86EFAC; }   /* strings */
-        .n  { color: #7DD3FC; }   /* numbers */
-        .p  { color: #F8FAFC; }   /* punctuation */
-        .c  { color: var(--accent); } /* cyan – keys */
-        .m  { color: var(--accent); } /* method */
-        .url{ color: #FDE68A; }   /* URL */
-        .cm { color: #475569; font-style: italic; } /* comments */
-
-        /* ── RESPONSE TABS ── */
-        .response-tabs { display: flex; gap: 4px; margin-bottom: 12px; }
-        .response-tab {
-            padding: 4px 12px; border-radius: 6px;
-            font-size: 11px; font-weight: 600;
-            cursor: pointer; border: 1px solid transparent;
-        }
-        .response-tab.ok  { background: rgba(22,163,74,.1);  color: var(--success); border-color: rgba(22,163,74,.25); }
-        .response-tab.err { background: rgba(220,38,38,.1);  color: var(--error);   border-color: rgba(220,38,38,.25); }
-        .response-tab.active { outline: 2px solid currentColor; outline-offset: 1px; }
-
-        /* ── ERRORS TABLE ── */
-        .errors-table { width: 100%; border-collapse: collapse; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); }
-        .errors-table th {
-            text-align: left; font-size: 11px; font-weight: 600;
-            letter-spacing: .06em; text-transform: uppercase;
-            color: var(--text-muted); padding: 10px 14px;
-            background: var(--bg); border-bottom: 1px solid var(--border);
-        }
-        .errors-table td { padding: 10px 14px; border-bottom: 1px solid var(--border); font-size: 13px; }
-        .errors-table tr:last-child td { border-bottom: none; }
-        .status { font-family: 'SFMono-Regular', Consolas, monospace; font-weight: 700; }
-        .s-200 { color: var(--success); }
-        .s-401 { color: var(--warning); }
-        .s-403 { color: var(--error); }
-        .s-422 { color: var(--primary); }
-        .s-500 { color: #7C3AED; }
-
-        /* ── CALLOUT ── */
-        .callout {
-            border-radius: 10px; padding: 14px 16px;
-            display: flex; gap: 10px; align-items: flex-start;
-            margin-bottom: 20px; font-size: 13px;
-        }
-        .callout-info    { background: rgba(6,182,212,.08); border: 1px solid rgba(6,182,212,.2); color: #0E7490; }
-        .callout-warning { background: rgba(245,158,11,.08); border: 1px solid rgba(245,158,11,.2); color: #92400E; }
-        .callout svg { width: 16px; height: 16px; shrink: 0; margin-top: 1px; }
-
-        @media (max-width: 768px) {
-            aside { display: none; }
-            main  { margin-left: 0; padding: 24px; }
-        }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Intelligent Accelerators API</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a developer reference, dense and exact
+   IDEA the product's own route map: a desktop app travelling stations to the server
+   PICTURE the integration route drawn large in the indigo header band
+   COLOUR brand indigo #3F51B5 ground band, white page, cyan #06B6D4 accent, red for errors
+   TYPE Poppins (the app's own face) + JetBrains Mono for code
+   LAYOUT title and base URL tool across the top, route full width beneath; endpoints in one column with code beside fields on wide screens */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1124);--ink:light-dark(#0f172a,#e6e9f5);--muted:light-dark(#55607a,#9aa3c0);--line:light-dark(#e3e6f0,#252a48);--panel:light-dark(#f5f6fb,#151935);--brand:#3F51B5;--brand-d:light-dark(#303F9F,#1c2466);--cyan:light-dark(#0891b2,#22d3ee);--red:light-dark(#c62828,#ff7a7a);--green:light-dark(#15803d,#4ade80);--amber:light-dark(#b45309,#fbbf24);--code:#0f1430;--code-ink:#dfe4ff}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Poppins,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--cyan)}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace}
+code{font-size:.9em;overflow-wrap:anywhere;background:var(--panel);padding:1px 5px;border-radius:4px}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--brand-d);color:#fff}
+.top h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance;font-weight:700}
+.top p{margin:0;max-width:62ch;color:#dfe3ff}
+.hgrid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:32px;align-items:end;margin-bottom:36px}
+.base{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:16px}
+.base label{display:block;font-size:13px;color:#c9cff8;margin-bottom:6px}
+.base input{width:100%;font:16px "JetBrains Mono",monospace;padding:10px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.3);background:#11163d;color:#fff}
+.base input:focus{outline:2px solid #22d3ee;outline-offset:1px}
+.base .hdrs{margin-top:12px;font:13px/1.7 "JetBrains Mono",monospace;color:#e6e9ff}
+.base .hdrs b{color:#7ee8fa;font-weight:600}
+.route{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:relative}
+.route::before{content:"";position:absolute;left:10%;right:10%;top:23px;height:6px;border-radius:3px;background:linear-gradient(90deg,#22d3ee,#8c9eff)}
+.route li{position:relative;padding:0 10px;text-align:center}
+.stop{width:52px;height:52px;margin:0 auto 12px;border-radius:50%;background:#fff;color:var(--brand);display:grid;place-items:center;font-weight:700;font-size:18px;box-shadow:0 0 0 6px var(--brand-d),0 0 0 8px rgba(255,255,255,.35);position:relative}
+.route h3{margin:0 0 4px;font-size:16px;line-height:1.3}
+.route .ep{display:inline-block;font:13px "JetBrains Mono",monospace;background:rgba(255,255,255,.12);border-radius:6px;padding:2px 7px;margin-bottom:6px;color:#7ee8fa}
+.route p{font-size:14px;color:#d3d8fb;margin:0}
+.route .err{margin-top:8px;font-size:13px;color:#ffb4b4}
+nav.toc{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav.toc .scroll{display:flex;gap:4px;padding:8px max(5vw,16px);max-width:1240px;margin:0 auto;white-space:nowrap}
+nav.toc a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:10px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--panel)}
+@media(max-width:900px){nav.toc{position:static}}
+h2{font-size:30px;line-height:1.1;letter-spacing:-.02em;margin:0 0 8px}
+.lead{color:var(--muted);margin:0 0 24px;max-width:70ch}
+section{border-top:1px solid var(--line)}
+.ep-card{border:1px solid var(--line);border-radius:14px;margin:0 0 28px;overflow:hidden}
+.ep-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:14px 18px;background:var(--panel);border-bottom:1px solid var(--line)}
+.m{font:600 13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:6px;color:#fff}
+.m.POST{background:var(--brand)}.m.GET{background:#0e7490}
+.path{font:600 16px "JetBrains Mono",monospace;overflow-wrap:anywhere}
+.lock{font-size:13px;color:var(--muted);margin-left:auto}
+.ep-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+.ep-body>div{padding:18px}
+.ep-body>div+div{border-left:1px solid var(--line)}
+.ep-body p{margin:0 0 14px}
+@media(max-width:960px){.ep-body{grid-template-columns:minmax(0,1fr)}.ep-body>div+div{border-left:0;border-top:1px solid var(--line)}.hgrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.route{grid-template-columns:minmax(0,1fr);gap:18px}.route::before{left:25px;right:auto;top:10px;bottom:10px;width:6px;height:auto;background:linear-gradient(180deg,#22d3ee,#8c9eff)}.route li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:0 14px;text-align:left;padding:0}.stop{margin:0;grid-row:span 4}}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--muted);font-size:13px;padding:8px 10px 8px 0;border-bottom:1px solid var(--line)}
+td{padding:9px 10px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td.f{white-space:nowrap;font:600 13px "JetBrains Mono",monospace}
+td.f .req{color:var(--red)}
+td.t{white-space:nowrap;color:var(--cyan);font:13px "JetBrains Mono",monospace}
+.codebox{position:relative;margin:0 0 14px}
+.codebox .lbl{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted);margin-bottom:6px;gap:8px}
+.codebox .lbl .ok{color:var(--green);font-weight:600}.codebox .lbl .bad{color:var(--red);font-weight:600}
+pre{margin:0;background:var(--code);color:var(--code-ink);padding:14px 16px;border-radius:10px;font-size:13px;line-height:1.6;overflow-x:auto;max-height:440px}
+button.copy{font:500 13px Poppins,sans-serif;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:6px 12px;min-height:34px;cursor:pointer}
+button.copy:hover{border-color:var(--cyan)}button.copy:focus-visible{outline:2px solid var(--cyan)}
+.codes{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.codes span{font:13px "JetBrains Mono",monospace;padding:3px 8px;border-radius:6px;background:var(--panel);border:1px solid var(--line)}
+.note{border-left:4px solid var(--cyan);background:var(--panel);padding:12px 16px;border-radius:0 10px 10px 0;margin:0 0 24px;max-width:90ch}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 28px}
+.steps li{counter-increment:s;padding-left:44px;position:relative}
+.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:600;font-size:14px}
+@media(max-width:700px){.steps{grid-template-columns:minmax(0,1fr)}}
+.limits{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:14px;margin-bottom:8px}
+.limits div{border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.limits b{display:block;font-size:28px;line-height:1.1;white-space:nowrap}
+.limits span{font-size:14px;color:var(--muted)}
+details{border:1px solid var(--line);border-radius:12px;padding:12px 16px}
+summary{cursor:pointer;font-weight:600;min-height:28px}
+.scroll{overflow-x:auto}
+footer{color:var(--muted);font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 0;white-space:normal}.stack td::before{content:attr(data-l);display:inline-block;min-width:6.5em;color:var(--muted);font:12px Poppins,sans-serif}.lock{margin-left:0}}
+@media(prefers-reduced-motion:no-preference){.stop{animation:pop .5s ease-out both}.route li:nth-child(2) .stop{animation-delay:.08s}.route li:nth-child(3) .stop{animation-delay:.16s}.route li:nth-child(4) .stop{animation-delay:.24s}.route li:nth-child(5) .stop{animation-delay:.32s}@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
+<header class="top band">
+ <div class="wrap">
+  <div class="hgrid">
+   <div>
+    <h1>Intelligent Accelerators API</h1>
+    <p>How the desktop app registers users, signs in and reports accelerator usage. Every request and response below matches the server code in version 1.4.0.</p>
+   </div>
+   <div class="base">
+    <label for="base">Base URL for the examples</label>
+    <input id="base" value="http://127.0.0.1:8000/api" spellcheck="false" autocomplete="off">
+    <div class="hdrs"><b>Authorization:</b> Bearer &lt;access_token&gt;<br><b>X-Mac-Address:</b> AA:BB:CC:DD:EE:FF<br><b>Accept:</b> application/json</div>
+   </div>
+  </div>
+  <ol class="route" aria-label="Integration flow">
+   <li><div class="stop">1</div><h3>Register or sign in</h3><span class="ep">POST /auth/register</span><p>New users confirm a 6-digit email code; existing users call <span class="mono">/auth/login</span>.</p></li>
+   <li><div class="stop">2</div><h3>Keep the token</h3><span class="ep">Bearer + MAC</span><p>Store it securely. It lasts a year and works only from this MAC.</p></li>
+   <li><div class="stop">3</div><h3>Record each run</h3><span class="ep">local queue</span><p>When a run finishes, save it with a new UUID as <span class="mono">run_id</span>.</p></li>
+   <li><div class="stop">4</div><h3>Push in batches</h3><span class="ep">POST /usage/runs</span><p>Up to 100 runs at a time. Safe to resend.</p></li>
+   <li><div class="stop">5</div><h3>Show history</h3><span class="ep">GET /usage/summary</span><p>Totals per accelerator for the Dashboard and Usage History screens.</p><p class="err">401 or 403: clear the token and sign in again</p></li>
+  </ol>
+ </div>
+</header>
 
-<!-- ═══════════════ SIDEBAR ═══════════════ -->
-<aside>
-    <div class="sidebar-brand">
-        <img src="/images/Logo-white.png" alt="IA"
-             onerror="this.style.display='none';document.querySelector('.sidebar-brand-fallback').style.display='flex'">
-        <div class="sidebar-brand-fallback" style="display:none">
-            <div class="icon">
-                <svg fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round"
-                          d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/>
-                </svg>
-            </div>
-            <div>
-                <div class="name">Intelligent Accelerators</div>
-            </div>
-        </div>
-    </div>
+<nav class="toc" aria-label="Sections"><div class="scroll">
+ <a href="#quick-start">Quick start</a><a href="#registration">Registration</a><a href="#auth">Authentication</a><a href="#usage">Usage</a><a href="#client">Client behaviour</a><a href="#errors">Errors</a><a href="#limits">Rate limits</a><a href="#openapi">OpenAPI spec</a><a href="#changelog">Changelog</a>
+</div></nav>
 
-    <div class="sidebar-badge">API v1</div>
-
-    <nav>
-        <div class="nav-section">
-            <div class="nav-section-label">Overview</div>
-            <a href="#overview">Introduction</a>
-            <a href="#base-url">Base URL &amp; Headers</a>
-            <a href="#errors">Error Codes</a>
-            <a href="#changelog">Changelog</a>
-        </div>
-
-        <div class="nav-section">
-            <div class="nav-section-label">Authentication</div>
-            <a href="#login">
-                Login
-                <span class="badge method-post">POST</span>
-            </a>
-            <a href="#refresh">
-                Refresh Token 🔒
-                <span class="badge method-post">POST</span>
-            </a>
-            <a href="#logout">
-                Logout
-                <span class="badge method-post">POST</span>
-            </a>
-            <a href="#me">
-                Current User
-                <span class="badge method-get">GET</span>
-            </a>
-        </div>
-        <div class="nav-section">
-            <div class="nav-section-label">Usage</div>
-            <a href="#usage-push">
-                Push Usage 🔒
-                <span class="badge method-post">POST</span>
-            </a>
-            <a href="#usage-summary">
-                Usage Summary 🔒
-                <span class="badge method-get">GET</span>
-            </a>
-            <a href="#usage-runs">
-                Run History 🔒
-                <span class="badge method-get">GET</span>
-            </a>
-        </div>
-    </nav>
-
-    <footer>
-        &copy; <script>document.write(new Date().getFullYear())</script>
-        <a href="https://emergentconsultinginc.com/" target="_blank">Emergent Consulting Inc.</a>
-    </footer>
-</aside>
-
-<!-- ═══════════════ MAIN ═══════════════ -->
 <main>
+<section id="quick-start" class="band"><div class="wrap">
+ <h2>Quick start</h2>
+ <p class="lead">Sign in once, then send the token and the same MAC address with every call. These two requests are all a first integration needs.</p>
+ <div class="ep-body" style="border:1px solid var(--line);border-radius:14px">
+  <div id="qs1"></div><div id="qs2"></div>
+ </div>
+</div></section>
 
-    <!-- Page header -->
-    <div class="page-header" id="overview">
-        <h1>API Reference</h1>
-        <p>REST API for the Intelligent Accelerators desktop application. All endpoints return JSON.</p>
-        <div class="meta-chips">
-            <span class="chip chip-blue">REST / JSON</span>
-            <span class="chip chip-cyan">Bearer Tokens · Device-Bound</span>
-            <span class="chip chip-slate">Laravel 12 · Passport v13</span>
-            <span class="chip chip-slate">31 tests · 80 assertions</span>
-        </div>
-    </div>
+<section id="registration" class="band"><div class="wrap">
+ <h2>Registration</h2>
+ <p class="lead">New users can sign up from inside the desktop app. The rules match the web sign-up form: the account is created, a 6-digit code is emailed (valid for 10 minutes), and confirming the code approves the account. Send <code>mac_address</code> with the code to sign the user in at the same moment.</p>
+ <div class="note">Flow: <code>POST /auth/register</code> → user types the emailed code → <code>POST /auth/verify-email</code> with <code>mac_address</code> → store the returned token. If the code never arrives or expires, call <code>POST /auth/resend-otp</code> (once a minute, 5 an hour). An email that registered but never verified can simply register again.</div>
+ <div id="ep-reg"></div>
+</div></section>
 
-    <!-- Base URL -->
-    <div class="section" id="base-url">
-        <h2 class="section-title">Base URL &amp; Headers</h2>
-        <p class="section-desc">All API requests must include the following headers.</p>
+<section id="auth" class="band"><div class="wrap">
+ <h2>Authentication</h2>
+ <p class="lead">Tokens are tied to the MAC address sent at login. A call from a different MAC revokes the token on the spot. Only approved accounts with a verified email can sign in, and a token stops working as soon as an admin disables or deactivates the account.</p>
+ <div id="ep-auth"></div>
+</div></section>
 
-        <div class="code-block">
-            <div class="code-block-header">
-                <span class="code-lang">Base URL</span>
-            </div>
-            <pre><span class="url">https://&lt;your-domain&gt;/api</span></pre>
-        </div>
+<section id="usage" class="band"><div class="wrap">
+ <h2>Usage</h2>
+ <p class="lead">One run is one use of an accelerator. The server counts runs, files and bytes per user and per accelerator, and admins see the totals on the Usage Metrics page. New accelerator keys are registered automatically the first time they are reported.</p>
+ <div id="ep-usage"></div>
+</div></section>
 
-        <div class="code-block">
-            <div class="code-block-header">
-                <span class="code-lang">Required Headers</span>
-            </div>
-<pre><span class="c">Content-Type</span><span class="p">:  </span><span class="s">application/json</span>
-<span class="c">Accept</span><span class="p">:         </span><span class="s">application/json</span>
+<section id="client" class="band"><div class="wrap">
+ <h2>Client behaviour</h2>
+ <p class="lead">Follow these rules so that no run is lost or counted twice, even when the machine is offline.</p>
+ <ol class="steps">
+  <li>When a run finishes, write it to a local queue (a file or SQLite table) with a fresh UUID as <code>run_id</code>. Never reuse a <code>run_id</code>.</li>
+  <li>Push the queue every few minutes, on app start and on exit, at most 100 runs per request.</li>
+  <li>Remove a run from the queue when its id comes back in <code>run_ids.created</code> or <code>run_ids.duplicates</code>.</li>
+  <li>On a network error, a timeout or a 5xx, keep the queue and retry later with a growing delay (for example 1, 2, 5, then 15 minutes).</li>
+  <li>On 422, read <code>errors</code>: keys like <code>runs.3.bytes_processed</code> name the bad run by its position. Fix or drop that run, then resend the rest.</li>
+  <li>On 429, wait the number of seconds in the <code>Retry-After</code> header.</li>
+  <li>On 401 or 403, stop pushing, keep the queue, clear the stored token and ask the user to sign in. The queue is pushed under the new token.</li>
+  <li>Send <code>started_at</code> with the machine's time-zone offset. The server stores UTC and rejects times more than 10 minutes in the future.</li>
+ </ol>
+</div></section>
 
-<span class="cm">// Protected endpoints additionally require:</span>
-<span class="c">Authorization</span><span class="p">: </span><span class="s">Bearer &lt;access_token&gt;</span>
-<span class="c">X-Mac-Address</span><span class="p">: </span><span class="s">AA:BB:CC:DD:EE:FF</span></pre>
-        </div>
+<section id="errors" class="band"><div class="wrap">
+ <h2>Errors</h2>
+ <p class="lead">Every error body has a <code>message</code>. Device and account problems also carry a <code>code</code>, which is what the app should switch on.</p>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>Status</th><th>code</th><th>Meaning</th><th>What the app should do</th></tr></thead>
+  <tbody id="err-rows"></tbody>
+ </table></div>
+</div></section>
 
-        <div class="callout callout-warning">
-            <svg fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round"
-                      d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/>
-            </svg>
-            <span><strong>Device Binding:</strong> Tokens are bound to the MAC address used at login. Every protected request must send the same MAC via <code>X-Mac-Address</code>. A mismatch forces an immediate session revoke and returns <code>mac_mismatch</code>.</span>
-        </div>
+<section id="limits" class="band"><div class="wrap">
+ <h2>Rate limits</h2>
+ <p class="lead">Going over a limit returns 429 with a <code>Retry-After</code> header.</p>
+ <div class="limits">
+  <div><b>5 / min</b><span>Login attempts per email and IP address</span></div>
+  <div><b>20 / min</b><span>Login attempts per IP address</span></div>
+  <div><b>10 / hour</b><span>Registrations per IP address</span></div>
+  <div><b>5 codes</b><span>Wrong verification codes before the code is burned</span></div>
+  <div><b>1 / min</b><span>Code resends per email, 5 an hour</span></div>
+  <div><b>60 / min</b><span>Authenticated calls per user</span></div>
+  <div><b>100</b><span>Runs per push request</span></div>
+ </div>
+</div></section>
 
-        <div class="callout callout-info">
-            <svg fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round"
-                      d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"/>
-            </svg>
-            <span>The <code>Accept: application/json</code> header is required so Laravel returns JSON errors instead of HTML redirects.</span>
-        </div>
-    </div>
+<section id="openapi" class="band"><div class="wrap">
+ <h2>OpenAPI spec</h2>
+ <p class="lead">The same API as an OpenAPI 3.0 file, for Postman, Insomnia or a client code generator. It also ships with the server at <code>/openapi.yaml</code>.</p>
+ <details><summary>Show openapi.yaml</summary>
+  <div class="codebox" style="margin-top:12px"><div class="lbl"><span>openapi.yaml</span><button class="copy" data-copy="spec-pre">Copy</button></div><pre id="spec-pre"></pre></div>
+ </details>
+</div></section>
 
-    <!-- Errors -->
-    <div class="section" id="errors">
-        <h2 class="section-title">Error Codes</h2>
-        <p class="section-desc">All error responses return a JSON body with a <code>message</code> field, and optionally an <code>errors</code> object.</p>
-
-        <table class="errors-table">
-            <thead>
-                <tr>
-                    <th>Status</th>
-                    <th>Meaning</th>
-                    <th>Common Cause</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr>
-                    <td><span class="status s-200">200</span></td>
-                    <td>OK</td>
-                    <td>Request succeeded.</td>
-                </tr>
-                <tr>
-                    <td><span class="status s-401">401</span></td>
-                    <td>Unauthorised</td>
-                    <td>Invalid credentials or expired / revoked token.</td>
-                </tr>
-                <tr>
-                    <td><span class="status s-403">403</span></td>
-                    <td>Forbidden</td>
-                    <td>Email not verified, or account status is <code>pending</code>, <code>disabled</code>, <code>deactivated</code>, or <code>rejected</code>.</td>
-                </tr>
-                <tr>
-                    <td><span class="status s-422">422</span></td>
-                    <td>Unprocessable</td>
-                    <td>Validation failed. Check the <code>errors</code> object.</td>
-                </tr>
-                <tr>
-                    <td><span class="status s-500">500</span></td>
-                    <td>Server Error</td>
-                    <td>Unexpected server-side error.</td>
-                </tr>
-                <tr>
-                    <td><span class="status s-401">401</span> <code style="font-size:10px">mac_mismatch</code></td>
-                    <td>Device Mismatch</td>
-                    <td>The <code>X-Mac-Address</code> header does not match the address bound at login. Token is immediately revoked.</td>
-                </tr>
-                <tr>
-                    <td><span class="status s-401">401</span> <code style="font-size:10px">mac_unbound</code></td>
-                    <td>Unbound Token</td>
-                    <td>Token has no MAC binding. Token is revoked. Log in again.</td>
-                </tr>
-                <tr>
-                    <td><span class="status s-403">403</span> <code style="font-size:10px">account_inactive</code></td>
-                    <td>Account Inactive</td>
-                    <td>The account was disabled, deactivated or otherwise made inactive after login. The token is revoked.</td>
-                </tr>
-                <tr>
-                    <td><span class="status s-401">429</span></td>
-                    <td>Too Many Requests</td>
-                    <td>Rate limit hit: login allows 5 attempts a minute per email; authenticated calls allow 60 a minute. Wait for the <code>Retry-After</code> seconds.</td>
-                </tr>
-                <tr>
-                    <td><span class="status s-422">422</span> <code style="font-size:10px">mac_missing</code></td>
-                    <td>MAC Missing</td>
-                    <td><code>X-Mac-Address</code> header was not sent with a protected request.</td>
-                </tr>
-            </tbody>
-        </table>
-    </div>
-
-    <!-- ── LOGIN ── -->
-    <div class="section" id="login">
-        <h2 class="section-title">Login</h2>
-        <p class="section-desc">Authenticates a user and returns an OAuth2 access token and refresh token.</p>
-
-        <div class="endpoint">
-            <div class="endpoint-header">
-                <span class="method method-POST">POST</span>
-                <span class="endpoint-path">/api/auth/login</span>
-                <span class="endpoint-summary">No auth required</span>
-            </div>
-            <div class="endpoint-body">
-
-                <div class="tabs">
-                    <button class="tab active" onclick="switchTab(this,'login','request')">Request</button>
-                    <button class="tab"        onclick="switchTab(this,'login','response')">Response</button>
-                </div>
-
-                <div id="login-request" class="tab-panel active">
-                    <table class="fields-table">
-                        <thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead>
-                        <tbody>
-                            <tr>
-                                <td><span class="field-name">email</span><span class="required">*</span></td>
-                                <td><span class="field-type">string</span></td>
-                                <td>Registered email address.</td>
-                            </tr>
-                            <tr>
-                                <td><span class="field-name">password</span><span class="required">*</span></td>
-                                <td><span class="field-type">string</span></td>
-                                <td>Account password.</td>
-                            </tr>
-                            <tr>
-                                <td><span class="field-name">mac_address</span><span class="required">*</span></td>
-                                <td><span class="field-type">string</span></td>
-                                <td>Hardware MAC address of the machine. Accepted formats: <code>AA:BB:CC:DD:EE:FF</code>, <code>AA-BB-CC-DD-EE-FF</code>, or <code>AABBCCDDEEFF</code>. The token is permanently bound to this address.</td>
-                            </tr>
-                        </tbody>
-                    </table>
-
-                    <div class="code-block">
-                        <div class="code-block-header">
-                            <span class="code-lang">Example Request</span>
-                            <button class="code-copy" onclick="copyCode(this)">Copy</button>
-                        </div>
-<pre><span class="m">POST</span> <span class="url">/api/auth/login</span>
-<span class="c">Content-Type</span>: <span class="s">application/json</span>
-<span class="c">Accept</span>: <span class="s">application/json</span>
-
-<span class="p">{</span>
-  <span class="c">"email"</span><span class="p">:</span>       <span class="s">"jane@example.com"</span><span class="p">,</span>
-  <span class="c">"password"</span><span class="p">:</span>    <span class="s">"your-password"</span><span class="p">,</span>
-  <span class="c">"mac_address"</span><span class="p">:</span> <span class="s">"AA:BB:CC:DD:EE:FF"</span>
-<span class="p">}</span></pre>
-                    </div>
-                </div>
-
-                <div id="login-response" class="tab-panel">
-                    <div class="response-tabs">
-                        <span class="response-tab ok active">200 OK</span>
-                        <span class="response-tab err" style="margin-left:4px">401 / 403</span>
-                    </div>
-                    <div class="code-block">
-                        <div class="code-block-header">
-                            <span class="code-lang">200 — Success</span>
-                            <button class="code-copy" onclick="copyCode(this)">Copy</button>
-                        </div>
-<pre><span class="p">{</span>
-  <span class="c">"token_type"</span><span class="p">:</span>   <span class="s">"Bearer"</span><span class="p">,</span>
-  <span class="c">"access_token"</span><span class="p">:</span> <span class="s">"eyJ0eXAiOiJKV1..."</span><span class="p">,</span>
-  <span class="c">"expires_in"</span><span class="p">:</span>   <span class="n">31536000</span><span class="p">,</span>
-  <span class="c">"user"</span><span class="p">: {</span>
-    <span class="c">"id"</span><span class="p">:</span>    <span class="n">5</span><span class="p">,</span>
-    <span class="c">"name"</span><span class="p">:</span>  <span class="s">"Jane Smith"</span><span class="p">,</span>
-    <span class="c">"email"</span><span class="p">:</span> <span class="s">"jane@example.com"</span>
-  <span class="p">}</span>
-<span class="p">}</span></pre>
-                    </div>
-                    <div class="code-block">
-                        <div class="code-block-header">
-                            <span class="code-lang">401 — Wrong credentials</span>
-                        </div>
-<pre><span class="p">{</span> <span class="c">"message"</span><span class="p">:</span> <span class="s">"Invalid email or password."</span> <span class="p">}</span></pre>
-                    </div>
-                    <div class="code-block">
-                        <div class="code-block-header">
-                            <span class="code-lang">403 — Account not active (examples)</span>
-                        </div>
-<pre><span class="cm">// Email not verified</span>
-<span class="p">{</span> <span class="c">"message"</span><span class="p">:</span> <span class="s">"Please verify your email address before signing in."</span> <span class="p">}</span>
-
-<span class="cm">// pending</span>
-<span class="p">{</span> <span class="c">"message"</span><span class="p">:</span> <span class="s">"Your account is awaiting admin approval."</span> <span class="p">}</span>
-
-<span class="cm">// disabled</span>
-<span class="p">{</span> <span class="c">"message"</span><span class="p">:</span> <span class="s">"Your account has been temporarily disabled. Please contact support."</span> <span class="p">}</span>
-
-<span class="cm">// deactivated / rejected</span>
-<span class="p">{</span> <span class="c">"message"</span><span class="p">:</span> <span class="s">"Your account has been deactivated. Please contact support."</span> <span class="p">}</span></pre>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- ── REFRESH ── -->
-    <div class="section" id="refresh">
-        <h2 class="section-title">Refresh Token</h2>
-        <p class="section-desc">Rotates the current access token — issues a new device-bound token and immediately revokes the one used to make the request. Authenticate with the current <code>Bearer</code> token and matching <code>X-Mac-Address</code>.</p>
-
-        <div class="endpoint">
-            <div class="endpoint-header">
-                <span class="method method-POST">POST</span>
-                <span class="endpoint-path">/api/auth/refresh</span>
-                <span class="auth-pill">🔒 Requires Auth</span>
-            </div>
-            <div class="endpoint-body">
-
-                <div class="callout callout-info">
-                    <svg fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round"
-                              d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"/>
-                    </svg>
-                    <span>No request body is needed. The token to rotate is taken from the <code>Authorization</code> header; the new token is bound to the MAC in <code>X-Mac-Address</code>. The old token is revoked and can no longer be used.</span>
-                </div>
-
-                <div class="code-block">
-                    <div class="code-block-header">
-                        <span class="code-lang">Example Request</span>
-                        <button class="code-copy" onclick="copyCode(this)">Copy</button>
-                    </div>
-<pre><span class="m">POST</span> <span class="url">/api/auth/refresh</span>
-<span class="c">Authorization</span>: <span class="s">Bearer eyJ0eXAiOiJKV1...</span>
-<span class="c">X-Mac-Address</span>: <span class="s">AA:BB:CC:DD:EE:FF</span>
-<span class="c">Accept</span>: <span class="s">application/json</span></pre>
-                </div>
-
-                <div class="code-block">
-                    <div class="code-block-header">
-                        <span class="code-lang">200 — Success</span>
-                    </div>
-<pre><span class="p">{</span>
-  <span class="c">"token_type"</span><span class="p">:</span>   <span class="s">"Bearer"</span><span class="p">,</span>
-  <span class="c">"access_token"</span><span class="p">:</span> <span class="s">"eyJ0eXAiOiJKV1...(new)"</span><span class="p">,</span>
-  <span class="c">"expires_in"</span><span class="p">:</span>   <span class="n">31536000</span><span class="p">,</span>
-  <span class="c">"user"</span><span class="p">: {</span>
-    <span class="c">"id"</span><span class="p">:</span>    <span class="n">5</span><span class="p">,</span>
-    <span class="c">"name"</span><span class="p">:</span>  <span class="s">"Jane Smith"</span><span class="p">,</span>
-    <span class="c">"email"</span><span class="p">:</span> <span class="s">"jane@example.com"</span>
-  <span class="p">}</span>
-<span class="p">}</span></pre>
-                </div>
-                <div class="code-block">
-                    <div class="code-block-header">
-                        <span class="code-lang">401 — Invalid / expired token</span>
-                    </div>
-<pre><span class="p">{</span> <span class="c">"message"</span><span class="p">:</span> <span class="s">"Unauthenticated."</span> <span class="p">}</span></pre>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- ── LOGOUT ── -->
-    <div class="section" id="logout">
-        <h2 class="section-title">Logout</h2>
-        <p class="section-desc">Revokes the current access token and removes its device binding. The token cannot be used after this call.</p>
-
-        <div class="endpoint">
-            <div class="endpoint-header">
-                <span class="method method-POST">POST</span>
-                <span class="endpoint-path">/api/auth/logout</span>
-                <span class="auth-pill">🔒 Requires Auth</span>
-            </div>
-            <div class="endpoint-body">
-                <div class="callout callout-warning">
-                    <svg fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round"
-                              d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/>
-                    </svg>
-                    <span>The access token is revoked and its device binding removed. The user must call <strong>login</strong> again to obtain a new token.</span>
-                </div>
-
-                <div class="code-block">
-                    <div class="code-block-header">
-                        <span class="code-lang">Example Request</span>
-                        <button class="code-copy" onclick="copyCode(this)">Copy</button>
-                    </div>
-<pre><span class="m">POST</span> <span class="url">/api/auth/logout</span>
-<span class="c">Authorization</span>: <span class="s">Bearer eyJ0eXAiOiJKV1...</span>
-<span class="c">X-Mac-Address</span>: <span class="s">AA:BB:CC:DD:EE:FF</span>
-<span class="c">Accept</span>: <span class="s">application/json</span></pre>
-                </div>
-
-                <div class="code-block">
-                    <div class="code-block-header"><span class="code-lang">200 — Success</span></div>
-<pre><span class="p">{</span> <span class="c">"message"</span><span class="p">:</span> <span class="s">"Logged out successfully."</span> <span class="p">}</span></pre>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- ── ME ── -->
-    <div class="section" id="me">
-        <h2 class="section-title">Current User</h2>
-        <p class="section-desc">Returns the profile of the currently authenticated user.</p>
-
-        <div class="endpoint">
-            <div class="endpoint-header">
-                <span class="method method-GET">GET</span>
-                <span class="endpoint-path">/api/auth/me</span>
-                <span class="auth-pill">🔒 Requires Auth</span>
-            </div>
-            <div class="endpoint-body">
-
-                <div class="code-block">
-                    <div class="code-block-header">
-                        <span class="code-lang">Example Request</span>
-                        <button class="code-copy" onclick="copyCode(this)">Copy</button>
-                    </div>
-<pre><span class="m">GET</span> <span class="url">/api/auth/me</span>
-<span class="c">Authorization</span>: <span class="s">Bearer eyJ0eXAiOiJKV1...</span>
-<span class="c">X-Mac-Address</span>: <span class="s">AA:BB:CC:DD:EE:FF</span>
-<span class="c">Accept</span>: <span class="s">application/json</span></pre>
-                </div>
-
-                <div class="code-block">
-                    <div class="code-block-header"><span class="code-lang">200 — Success</span></div>
-<pre><span class="p">{</span>
-  <span class="c">"id"</span><span class="p">:</span>           <span class="n">5</span><span class="p">,</span>
-  <span class="c">"name"</span><span class="p">:</span>         <span class="s">"Jane Smith"</span><span class="p">,</span>
-  <span class="c">"email"</span><span class="p">:</span>        <span class="s">"jane@example.com"</span><span class="p">,</span>
-  <span class="c">"organization"</span><span class="p">:</span> <span class="s">"Emergent Consulting Inc."</span><span class="p">,</span>
-  <span class="c">"designation"</span><span class="p">:</span>  <span class="s">"Data Analyst"</span><span class="p">,</span>
-  <span class="c">"status"</span><span class="p">:</span>       <span class="s">"approved"</span>
-<span class="p">}</span></pre>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- ── USAGE: PUSH RUNS ── -->
-    <div class="section" id="usage-push">
-        <h2 class="section-title">Push Usage</h2>
-        <p class="section-desc">Reports finished accelerator runs: which accelerator was used, how many times (one entry per run) and how much data it processed. Send runs in batches of up to 100. Safe to retry.</p>
-        <div class="endpoint">
-            <div class="endpoint-header">
-                <span class="method method-POST">POST</span>
-                <span class="endpoint-path">/api/usage/runs</span>
-                <span class="auth-pill">🔒 Requires Auth</span>
-            </div>
-            <div class="endpoint-body">
-                <div class="callout callout-info">
-                    <span><strong>Recommended client behaviour:</strong> write each finished run to a local queue with a generated <code>run_id</code>, then push the queue in batches (for example every few minutes and on app exit). Remove runs from the queue once they appear in <code>run_ids.created</code> or <code>run_ids.duplicates</code>. On a network error or 5xx, keep them and retry later. On 422, fix or drop the invalid run reported in <code>errors</code> (keys look like <code>runs.3.bytes_processed</code>).</span>
-                </div>
-                <table class="fields-table">
-                    <thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead>
-                    <tbody>
-                            <tr>
-                                <td><span class="field-name">runs</span><span class="required">*</span></td>
-                                <td><span class="field-type">array</span></td>
-                                <td>1 to 100 finished runs. The whole batch is rejected (422) if any run is invalid, and nothing is saved.</td>
-                            </tr>
-                            <tr>
-                                <td><span class="field-name">runs[].run_id</span><span class="required">*</span></td>
-                                <td><span class="field-type">string</span></td>
-                                <td>Id the desktop app generates for the run (max 64 chars), e.g. a UUID or <code>RUN-1047</code>. Unique per user: re-sending a run with the same id is ignored, so a failed upload can safely be retried.</td>
-                            </tr>
-                            <tr>
-                                <td><span class="field-name">runs[].accelerator.key</span><span class="required">*</span></td>
-                                <td><span class="field-type">string</span></td>
-                                <td>Stable identifier of the accelerator: lowercase letters, digits, <code>.</code> <code>_</code> <code>-</code> (e.g. <code>zorvian-data-mapper</code>). New keys are registered automatically.</td>
-                            </tr>
-                            <tr>
-                                <td><span class="field-name">runs[].accelerator.name</span><span class="required">*</span></td>
-                                <td><span class="field-type">string</span></td>
-                                <td>Display name, e.g. <code>Zorvian Data Mapper</code>. The latest name sent is kept.</td>
-                            </tr>
-                            <tr>
-                                <td><span class="field-name">runs[].accelerator.category</span></td>
-                                <td><span class="field-type">string</span></td>
-                                <td>Category, e.g. <code>Analytics</code>.</td>
-                            </tr>
-                            <tr>
-                                <td><span class="field-name">runs[].accelerator.version</span></td>
-                                <td><span class="field-type">string</span></td>
-                                <td>Accelerator version used for the run.</td>
-                            </tr>
-                            <tr>
-                                <td><span class="field-name">runs[].status</span><span class="required">*</span></td>
-                                <td><span class="field-type">string</span></td>
-                                <td><code>completed</code>, <code>failed</code> or <code>cancelled</code>. Send runs only once they have finished.</td>
-                            </tr>
-                            <tr>
-                                <td><span class="field-name">runs[].started_at</span><span class="required">*</span></td>
-                                <td><span class="field-type">ISO 8601</span></td>
-                                <td>When the run started, with a time zone (e.g. <code>2026-09-07T10:42:00+05:30</code>). Stored in UTC. Cannot be in the future.</td>
-                            </tr>
-                            <tr>
-                                <td><span class="field-name">runs[].bytes_processed</span><span class="required">*</span></td>
-                                <td><span class="field-type">integer</span></td>
-                                <td>Total size of the input file(s) in bytes.</td>
-                            </tr>
-                            <tr>
-                                <td><span class="field-name">runs[].files_count</span></td>
-                                <td><span class="field-type">integer</span></td>
-                                <td>Number of files processed in the run. Default <code>1</code>.</td>
-                            </tr>
-                            <tr>
-                                <td><span class="field-name">runs[].duration_ms</span></td>
-                                <td><span class="field-type">integer</span></td>
-                                <td>Run duration in milliseconds.</td>
-                            </tr>
-                            <tr>
-                                <td><span class="field-name">runs[].input_file_name</span></td>
-                                <td><span class="field-type">string</span></td>
-                                <td>Input file name (no path).</td>
-                            </tr>
-                            <tr>
-                                <td><span class="field-name">runs[].output_file_name</span></td>
-                                <td><span class="field-type">string</span></td>
-                                <td>Output file name (no path).</td>
-                            </tr>
-                            <tr>
-                                <td><span class="field-name">runs[].app_version</span></td>
-                                <td><span class="field-type">string</span></td>
-                                <td>Desktop app version.</td>
-                            </tr>
-                    </tbody>
-                </table>
-                <div class="code-block">
-                    <div class="code-block-header">
-                        <span class="code-lang">Example Request</span>
-                        <button class="code-copy" onclick="copyCode(this)">Copy</button>
-                    </div>
-<pre>POST /api/usage/runs
-Authorization: Bearer eyJ0eXAiOiJKV1...
-X-Mac-Address: AA:BB:CC:DD:EE:FF
-Content-Type: application/json
-Accept: application/json
-
-{
-  &quot;runs&quot;: [
-    {
-      &quot;run_id&quot;: &quot;7f9c2b1e-4d3a-4c55-9a51-0b8e2f6d1a10&quot;,
-      &quot;accelerator&quot;: {
-        &quot;key&quot;: &quot;zorvian-data-mapper&quot;,
-        &quot;name&quot;: &quot;Zorvian Data Mapper&quot;,
-        &quot;category&quot;: &quot;Analytics&quot;,
-        &quot;version&quot;: &quot;2.1&quot;
-      },
-      &quot;status&quot;: &quot;completed&quot;,
-      &quot;started_at&quot;: &quot;2026-09-07T10:42:00+05:30&quot;,
-      &quot;duration_ms&quot;: 202000,
-      &quot;files_count&quot;: 1,
-      &quot;bytes_processed&quot;: 19293798,
-      &quot;input_file_name&quot;: &quot;sales_Q3_2026.csv&quot;,
-      &quot;output_file_name&quot;: &quot;sales_Q3_2026_mapped.csv&quot;,
-      &quot;app_version&quot;: &quot;1.1.0&quot;
-    }
-  ]
-}</pre>
-                </div>
-                <div class="code-block">
-                    <div class="code-block-header">
-                        <span class="code-lang">201 — Created (200 if every run was a duplicate)</span>
-                        <button class="code-copy" onclick="copyCode(this)">Copy</button>
-                    </div>
-<pre>{
-  &quot;message&quot;: &quot;Usage recorded.&quot;,
-  &quot;received&quot;: 1,
-  &quot;created&quot;: 1,
-  &quot;duplicates&quot;: 0,
-  &quot;run_ids&quot;: {
-    &quot;created&quot;: [&quot;7f9c2b1e-4d3a-4c55-9a51-0b8e2f6d1a10&quot;],
-    &quot;duplicates&quot;: []
-  }
-}</pre>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- ── USAGE: SUMMARY ── -->
-    <div class="section" id="usage-summary">
-        <h2 class="section-title">Usage Summary</h2>
-        <p class="section-desc">Totals for the signed-in user, overall and per accelerator. Useful for the desktop Dashboard and Usage History tiles.</p>
-        <div class="endpoint">
-            <div class="endpoint-header">
-                <span class="method method-GET">GET</span>
-                <span class="endpoint-path">/api/usage/summary</span>
-                <span class="auth-pill">🔒 Requires Auth</span>
-            </div>
-            <div class="endpoint-body">
-                <table class="fields-table">
-                    <thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead>
-                    <tbody>
-                            <tr>
-                                <td><span class="field-name">period</span></td>
-                                <td><span class="field-type">query</span></td>
-                                <td><code>today</code>, <code>week</code>, <code>month</code> (default) or <code>all</code>.</td>
-                            </tr>
-                    </tbody>
-                </table>
-                <div class="code-block">
-                    <div class="code-block-header">
-                        <span class="code-lang">Example Request</span>
-                        <button class="code-copy" onclick="copyCode(this)">Copy</button>
-                    </div>
-<pre>GET /api/usage/summary?period=month
-Authorization: Bearer eyJ0eXAiOiJKV1...
-X-Mac-Address: AA:BB:CC:DD:EE:FF
-Accept: application/json</pre>
-                </div>
-                <div class="code-block">
-                    <div class="code-block-header">
-                        <span class="code-lang">200 — Success</span>
-                        <button class="code-copy" onclick="copyCode(this)">Copy</button>
-                    </div>
-<pre>{
-  &quot;period&quot;: &quot;month&quot;,
-  &quot;totals&quot;: {
-    &quot;runs&quot;: 147,
-    &quot;completed&quot;: 129,
-    &quot;failed&quot;: 18,
-    &quot;files_processed&quot;: 152,
-    &quot;bytes_processed&quot;: 4509715660,
-    &quot;accelerators_used&quot;: 9
-  },
-  &quot;accelerators&quot;: [
-    {
-      &quot;key&quot;: &quot;zorvian-data-mapper&quot;,
-      &quot;name&quot;: &quot;Zorvian Data Mapper&quot;,
-      &quot;category&quot;: &quot;Analytics&quot;,
-      &quot;runs&quot;: 30,
-      &quot;completed&quot;: 25,
-      &quot;files_processed&quot;: 31,
-      &quot;bytes_processed&quot;: 552337408,
-      &quot;last_used_at&quot;: &quot;2026-09-07T05:12:00+00:00&quot;
-    }
-  ]
-}</pre>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- ── USAGE: HISTORY ── -->
-    <div class="section" id="usage-runs">
-        <h2 class="section-title">Run History</h2>
-        <p class="section-desc">The signed-in user's runs, newest first, as stored on the server.</p>
-        <div class="endpoint">
-            <div class="endpoint-header">
-                <span class="method method-GET">GET</span>
-                <span class="endpoint-path">/api/usage/runs</span>
-                <span class="auth-pill">🔒 Requires Auth</span>
-            </div>
-            <div class="endpoint-body">
-                <table class="fields-table">
-                    <thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead>
-                    <tbody>
-                            <tr>
-                                <td><span class="field-name">period</span></td>
-                                <td><span class="field-type">query</span></td>
-                                <td><code>today</code>, <code>week</code>, <code>month</code> (default) or <code>all</code>.</td>
-                            </tr>
-                            <tr>
-                                <td><span class="field-name">status</span></td>
-                                <td><span class="field-type">query</span></td>
-                                <td><code>completed</code>, <code>failed</code> or <code>cancelled</code>.</td>
-                            </tr>
-                            <tr>
-                                <td><span class="field-name">accelerator</span></td>
-                                <td><span class="field-type">query</span></td>
-                                <td>Accelerator key.</td>
-                            </tr>
-                            <tr>
-                                <td><span class="field-name">per_page</span></td>
-                                <td><span class="field-type">query</span></td>
-                                <td>1–100, default 20.</td>
-                            </tr>
-                            <tr>
-                                <td><span class="field-name">page</span></td>
-                                <td><span class="field-type">query</span></td>
-                                <td>Page number, default 1.</td>
-                            </tr>
-                    </tbody>
-                </table>
-                <div class="code-block">
-                    <div class="code-block-header">
-                        <span class="code-lang">Example Request</span>
-                        <button class="code-copy" onclick="copyCode(this)">Copy</button>
-                    </div>
-<pre>GET /api/usage/runs?period=all&amp;status=completed&amp;page=1
-Authorization: Bearer eyJ0eXAiOiJKV1...
-X-Mac-Address: AA:BB:CC:DD:EE:FF
-Accept: application/json</pre>
-                </div>
-                <div class="code-block">
-                    <div class="code-block-header">
-                        <span class="code-lang">200 — Success</span>
-                        <button class="code-copy" onclick="copyCode(this)">Copy</button>
-                    </div>
-<pre>{
-  &quot;data&quot;: [
-    {
-      &quot;run_id&quot;: &quot;7f9c2b1e-4d3a-4c55-9a51-0b8e2f6d1a10&quot;,
-      &quot;accelerator&quot;: { &quot;key&quot;: &quot;zorvian-data-mapper&quot;, &quot;name&quot;: &quot;Zorvian Data Mapper&quot;, &quot;category&quot;: &quot;Analytics&quot;, &quot;version&quot;: &quot;2.1&quot; },
-      &quot;status&quot;: &quot;completed&quot;,
-      &quot;started_at&quot;: &quot;2026-09-07T05:12:00+00:00&quot;,
-      &quot;duration_ms&quot;: 202000,
-      &quot;files_count&quot;: 1,
-      &quot;bytes_processed&quot;: 19293798,
-      &quot;input_file_name&quot;: &quot;sales_Q3_2026.csv&quot;,
-      &quot;output_file_name&quot;: &quot;sales_Q3_2026_mapped.csv&quot;
-    }
-  ],
-  &quot;meta&quot;: { &quot;current_page&quot;: 1, &quot;last_page&quot;: 8, &quot;per_page&quot;: 20, &quot;total&quot;: 147 }
-}</pre>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- ── CHANGELOG ── -->
-    <div class="section" id="changelog">
-        <h2 class="section-title">Changelog</h2>
-        <p class="section-desc">Release history and notable changes.</p>
-
-        <div style="border:1px solid var(--border);border-radius:14px;overflow:hidden;">
-
-            <!-- v1.3.0 -->
-            <div style="padding:20px 24px;border-bottom:1px solid var(--border);">
-                <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
-                    <span style="font-family:monospace;font-size:13px;font-weight:700;color:var(--primary);">v1.3.0</span>
-                    <span style="font-size:12px;color:var(--text-muted);">6 Dec 2026</span>
-                    <span style="margin-left:auto;font-size:10px;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(22,163,74,.1);color:var(--success);border:1px solid rgba(22,163,74,.25);">Latest</span>
-                </div>
-                <ul style="list-style:none;display:flex;flex-direction:column;gap:8px;">
-                    <li style="display:flex;gap:10px;font-size:13px;">
-                        <span style="color:var(--primary);font-weight:700;shrink:0;">new</span>
-                        <span><code>POST /api/usage/runs</code>, <code>GET /api/usage/summary</code> and <code>GET /api/usage/runs</code> for accelerator usage tracking.</span>
-                    </li>
-                    <li style="display:flex;gap:10px;font-size:13px;">
-                        <span style="color:#D97706;font-weight:700;shrink:0;">change</span>
-                        <span>Every authenticated call now checks the account is still active and returns <code>403 account_inactive</code> (token revoked) if not.</span>
-                    </li>
-                    <li style="display:flex;gap:10px;font-size:13px;">
-                        <span style="color:#D97706;font-weight:700;shrink:0;">change</span>
-                        <span>Rate limits: login 5/min per email + IP, authenticated calls 60/min per user (<code>429</code>).</span>
-                    </li>
-                </ul>
-            </div>
-
-            <!-- v1.2.0 -->
-            <div style="padding:20px 24px;border-bottom:1px solid var(--border);">
-                <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
-                    <span style="font-family:monospace;font-size:13px;font-weight:700;color:var(--primary);">v1.2.0</span>
-                    <span style="font-size:12px;color:var(--text-muted);">21 Sep 2026</span>
-                    
-                </div>
-                <ul style="list-style:none;display:flex;flex-direction:column;gap:8px;">
-                    <li style="display:flex;gap:10px;font-size:13px;">
-                        <span style="color:#D97706;font-weight:700;shrink:0;">change</span>
-                        <span><strong>Login no longer uses the OAuth2 password grant.</strong> Tokens are now issued directly with Passport personal access tokens — no internal HTTP call to <code>/oauth/token</code>, no password-grant client, and no <code>PASSPORT_PASSWORD_CLIENT_*</code> env vars. This removes a class of production failures on shared hosting.</span>
-                    </li>
-                    <li style="display:flex;gap:10px;font-size:13px;">
-                        <span style="color:#D97706;font-weight:700;shrink:0;">change</span>
-                        <span><code>POST /api/auth/refresh</code> is now an authenticated endpoint. Send the current <code>Bearer</code> token + <code>X-Mac-Address</code>; it rotates to a new token and revokes the old one. The <code>refresh_token</code> body field is removed.</span>
-                    </li>
-                    <li style="display:flex;gap:10px;font-size:13px;">
-                        <span style="color:#D97706;font-weight:700;shrink:0;">change</span>
-                        <span>Login and refresh responses no longer include a <code>refresh_token</code> field. Access tokens are long-lived (1 year), revocable, and device-bound.</span>
-                    </li>
-                    <li style="display:flex;gap:10px;font-size:13px;">
-                        <span style="color:var(--success);font-weight:700;shrink:0;">fix</span>
-                        <span><code>email_verified_at</code> added to the <code>User</code> fillable — OTP verification was silently failing to persist it, blocking API login.</span>
-                    </li>
-                </ul>
-            </div>
-
-            <!-- v1.1.0 -->
-            <div style="padding:20px 24px;border-bottom:1px solid var(--border);">
-                <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
-                    <span style="font-family:monospace;font-size:13px;font-weight:700;color:var(--primary);">v1.1.0</span>
-                    <span style="font-size:12px;color:var(--text-muted);">21 Sep 2026</span>
-                </div>
-                <ul style="list-style:none;display:flex;flex-direction:column;gap:8px;">
-                    <li style="display:flex;gap:10px;font-size:13px;">
-                        <span style="color:var(--success);font-weight:700;shrink:0;">fix</span>
-                        <span><code>POST /api/auth/logout</code> — corrected refresh-token revocation to use Passport v13's <code>refreshToken</code> (singular HasOne) instead of the removed <code>refreshTokens()</code> HasMany. Prevents 500 on logout.</span>
-                    </li>
-                    <li style="display:flex;gap:10px;font-size:13px;">
-                        <span style="color:var(--success);font-weight:700;shrink:0;">fix</span>
-                        <span><code>VerifyMacAddress</code> middleware — same refresh-token revocation fix applied to the device-mismatch and unbound-token paths.</span>
-                    </li>
-                    <li style="display:flex;gap:10px;font-size:13px;">
-                        <span style="color:var(--primary);font-weight:700;shrink:0;">feat</span>
-                        <span>Account statuses <code>disabled</code> and <code>deactivated</code> are now persisted in the database (added to <code>users.status</code> enum via migration).</span>
-                    </li>
-                    <li style="display:flex;gap:10px;font-size:13px;">
-                        <span style="color:var(--primary);font-weight:700;shrink:0;">feat</span>
-                        <span><code>GET /api/auth/me</code> response now includes <code>organization</code> and <code>designation</code> fields.</span>
-                    </li>
-                    <li style="display:flex;gap:10px;font-size:13px;">
-                        <span style="color:var(--accent);font-weight:700;shrink:0;">mail</span>
-                        <span>Transactional email switched to <strong>ZeptoMail</strong> via a custom Symfony transport. Sender name updated to <em>Intelligent Accelerators</em>.</span>
-                    </li>
-                    <li style="display:flex;gap:10px;font-size:13px;">
-                        <span style="color:var(--accent);font-weight:700;shrink:0;">test</span>
-                        <span>31 feature tests / 80 assertions added covering login, refresh, logout, <code>/me</code>, MAC binding, and MAC normalisation.</span>
-                    </li>
-                </ul>
-            </div>
-
-            <!-- v1.0.0 -->
-            <div style="padding:20px 24px;">
-                <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
-                    <span style="font-family:monospace;font-size:13px;font-weight:700;color:var(--primary);">v1.0.0</span>
-                    <span style="font-size:12px;color:var(--text-muted);">02 Sep 2026</span>
-                </div>
-                <ul style="list-style:none;display:flex;flex-direction:column;gap:8px;">
-                    <li style="display:flex;gap:10px;font-size:13px;">
-                        <span style="color:var(--primary);font-weight:700;shrink:0;">feat</span>
-                        <span>Initial API release — <code>login</code>, <code>refresh</code>, <code>logout</code>, <code>/me</code> endpoints via Laravel Passport password grant.</span>
-                    </li>
-                    <li style="display:flex;gap:10px;font-size:13px;">
-                        <span style="color:var(--primary);font-weight:700;shrink:0;">feat</span>
-                        <span>MAC-address token binding via <code>token_mac_bindings</code> table and <code>VerifyMacAddress</code> middleware.</span>
-                    </li>
-                    <li style="display:flex;gap:10px;font-size:13px;">
-                        <span style="color:var(--primary);font-weight:700;shrink:0;">feat</span>
-                        <span>Account status gates — unverified email, pending, disabled, deactivated, rejected all return appropriate 401/403 responses.</span>
-                    </li>
-                </ul>
-            </div>
-
-        </div>
-    </div>
-
+<section id="changelog" class="band"><div class="wrap">
+ <h2>Changelog</h2>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>Version</th><th>Date</th><th>Changes</th></tr></thead>
+  <tbody>
+   <tr><td class="f">1.4.0</td><td style="white-space:nowrap">8 Dec 2026</td><td>Registration from the desktop app: <code>POST /auth/register</code>, <code>POST /auth/verify-email</code> (optionally signs in), <code>POST /auth/resend-otp</code>. New optional <code>linkedin_url</code> on registration, also returned by <code>/auth/me</code>.</td></tr>
+   <tr><td class="f">1.3.0</td><td style="white-space:nowrap">6 Dec 2026</td><td>New usage endpoints: <code>POST /usage/runs</code>, <code>GET /usage/runs</code>, <code>GET /usage/summary</code>. Every authenticated call now checks the account is still active (<code>403 account_inactive</code>). Rate limits added.</td></tr>
+   <tr><td class="f">1.2.0</td><td style="white-space:nowrap">21 Sep 2026</td><td>Login issues tokens directly (no OAuth password grant). <code>/auth/refresh</code> now rotates the current token; responses no longer include <code>refresh_token</code>.</td></tr>
+   <tr><td class="f">1.1.0</td><td style="white-space:nowrap">21 Sep 2026</td><td>Tokens bound to the device MAC address via <code>X-Mac-Address</code>.</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
 </main>
 
-<script>
-    function switchTab(btn, section, panel) {
-        const parent = btn.closest('.endpoint-body');
-        parent.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-        parent.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-        btn.classList.add('active');
-        document.getElementById(section + '-' + panel).classList.add('active');
-    }
+<footer class="band"><div class="wrap">Intelligent Accelerators · API reference v1.4.0 · Examples use sample data.</div></footer>
+<script type="text/plain" id="spec">
+openapi: 3.0.3
+info:
+  title: Intelligent Accelerators API
+  version: 1.4.0
+  description: |
+    API used by the Intelligent Accelerators desktop app to register, sign in and
+    report accelerator usage.
 
-    function copyCode(btn) {
-        const pre = btn.closest('.code-block').querySelector('pre');
-        navigator.clipboard.writeText(pre.innerText).then(() => {
-            btn.textContent = 'Copied!';
-            setTimeout(() => btn.textContent = 'Copy', 2000);
-        });
-    }
-
-    // Smooth scroll for sidebar links
-    document.querySelectorAll('nav a').forEach(a => {
-        a.addEventListener('click', e => {
-            const id = a.getAttribute('href').slice(1);
-            const el = document.getElementById(id);
-            if (el) { e.preventDefault(); el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-        });
-    });
+    Every call except login needs two headers:
+    `Authorization: Bearer <access_token>` and `X-Mac-Address: <the MAC sent at login>`.
+    A token only works from the device it was issued to. If the MAC differs, the
+    token is revoked and the user must sign in again.
+servers:
+  - url: http://127.0.0.1:8000/api
+    description: Local development (php artisan serve)
+tags:
+  - name: Registration
+  - name: Authentication
+  - name: Usage
+paths:
+  /auth/register:
+    post:
+      tags: [Registration]
+      summary: Create an account and email a 6-digit verification code
+      description: |
+        Same rules as the web sign-up form. If the email already has an account that
+        was never verified, that account is updated and a new code is sent. The code
+        is valid for 10 minutes. Rate limited to 10 registrations an hour per IP.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '201':
+          description: Account created, code emailed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RegisterResponse' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /auth/verify-email:
+    post:
+      tags: [Registration]
+      summary: Confirm the emailed code and activate the account
+      description: |
+        On success the account is approved and the welcome email is sent. If
+        `mac_address` is included, the response also carries a device-bound token,
+        exactly like /auth/login, so the user is signed in straight away.
+        After 5 wrong codes the code is burned (429 `otp_locked`); request a new one.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VerifyEmailRequest' }
+      responses:
+        '200':
+          description: Verified. Token fields are present only when mac_address was sent.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VerifyEmailResponse' }
+        '422':
+          description: Wrong or expired code (`code` is `otp_invalid` or `otp_expired`), or validation failed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OtpError' }
+              example: { message: This code has expired. Request a new one., code: otp_expired, errors: { otp: [This code has expired. Request a new one.] } }
+        '429':
+          description: Too many wrong codes (`code` is `otp_locked`), or the IP rate limit
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /auth/resend-otp:
+    post:
+      tags: [Registration]
+      summary: Email a new verification code
+      description: |
+        Returns the same 200 message whether or not the email has an account waiting
+        for verification. One code a minute and 5 an hour per email.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email, example: jane@example.com }
+      responses:
+        '200':
+          description: Accepted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+              example: { message: 'If this email is waiting for verification, a new code has been sent.' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429':
+          description: Wait before asking again
+          headers:
+            Retry-After: { schema: { type: integer } }
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  retry_after: { type: integer, example: 42 }
+        '503':
+          description: The email could not be sent. Try again in a minute.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+  /auth/login:
+    post:
+      tags: [Authentication]
+      summary: Sign in and get a device-bound token
+      description: Rate limited to 5 attempts a minute per email and IP, and 20 a minute per IP.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenResponse' }
+        '401': { $ref: '#/components/responses/InvalidCredentials' }
+        '403': { $ref: '#/components/responses/AccountNotActive' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /auth/refresh:
+    post:
+      tags: [Authentication]
+      summary: Swap the current token for a new one on the same device
+      description: The old token is revoked as soon as the new one is issued.
+      parameters: [ { $ref: '#/components/parameters/MacHeader' } ]
+      responses:
+        '200':
+          description: New token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/AccountInactive' }
+        '422': { $ref: '#/components/responses/MacMissing' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /auth/logout:
+    post:
+      tags: [Authentication]
+      summary: Revoke the current token
+      parameters: [ { $ref: '#/components/parameters/MacHeader' } ]
+      responses:
+        '200':
+          description: Signed out
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+              example: { message: Logged out successfully. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/AccountInactive' }
+        '422': { $ref: '#/components/responses/MacMissing' }
+  /auth/me:
+    get:
+      tags: [Authentication]
+      summary: Get the signed-in user's profile
+      parameters: [ { $ref: '#/components/parameters/MacHeader' } ]
+      responses:
+        '200':
+          description: Profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/AccountInactive' }
+        '422': { $ref: '#/components/responses/MacMissing' }
+  /usage/runs:
+    post:
+      tags: [Usage]
+      summary: Report finished accelerator runs
+      description: |
+        Send 1 to 100 finished runs per call. Each run counts as one use of its
+        accelerator. Runs are de-duplicated per user by `run_id`, so a batch can be
+        re-sent safely after a network error. If any run is invalid the whole batch
+        is rejected with 422 and nothing is saved.
+      parameters: [ { $ref: '#/components/parameters/MacHeader' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PushRunsRequest' }
+      responses:
+        '201':
+          description: At least one new run was saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PushRunsResponse' }
+        '200':
+          description: Every run in the batch had already been saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PushRunsResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/AccountInactive' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+    get:
+      tags: [Usage]
+      summary: List the signed-in user's runs, newest first
+      parameters:
+        - { $ref: '#/components/parameters/MacHeader' }
+        - { $ref: '#/components/parameters/Period' }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/RunStatus' }
+        - name: accelerator
+          in: query
+          description: Accelerator key
+          schema: { type: string, maxLength: 64 }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        '200':
+          description: One page of runs
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RunList' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/AccountInactive' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /usage/summary:
+    get:
+      tags: [Usage]
+      summary: Totals for the signed-in user, overall and per accelerator
+      parameters:
+        - { $ref: '#/components/parameters/MacHeader' }
+        - { $ref: '#/components/parameters/Period' }
+      responses:
+        '200':
+          description: Summary
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UsageSummary' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/AccountInactive' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Access token from /auth/login. Valid for 1 year unless revoked.
+  parameters:
+    MacHeader:
+      name: X-Mac-Address
+      in: header
+      required: true
+      description: The MAC address sent at login. Any of AA:BB:CC:DD:EE:FF, AA-BB-CC-DD-EE-FF or AABBCCDDEEFF.
+      schema: { type: string, example: 'AA:BB:CC:DD:EE:FF' }
+    Period:
+      name: period
+      in: query
+      description: today, this week (from Monday), this calendar month, or all time. Server time is UTC.
+      schema: { type: string, enum: [today, week, month, all], default: month }
+  responses:
+    InvalidCredentials:
+      description: Wrong email or password
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Message' }
+          example: { message: Invalid email or password. }
+    AccountNotActive:
+      description: Email not verified, or account pending, disabled, deactivated or rejected
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Message' }
+          example: { message: Your account has been temporarily disabled. Please contact support. }
+    Unauthenticated:
+      description: |
+        Missing, invalid or revoked token (`{"message":"Unauthenticated."}`), or a device
+        problem: `code` is `mac_mismatch` (token revoked) or `mac_unbound` (token revoked).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { message: Device mismatch detected. Your session has been revoked for security., code: mac_mismatch }
+    AccountInactive:
+      description: The account was made inactive after sign-in. The token has been revoked.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { message: Your account is no longer active. Please contact support., code: account_inactive }
+    MacMissing:
+      description: The X-Mac-Address header was not sent
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { message: MAC address is required. Send it via the X-Mac-Address header., code: mac_missing }
+    ValidationError:
+      description: The request failed validation. `errors` maps each field to its messages.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ValidationError' }
+    TooManyRequests:
+      description: Rate limit hit. Wait for the number of seconds in the Retry-After header.
+      headers:
+        Retry-After:
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Message' }
+          example: { message: Too Many Attempts. }
+  schemas:
+    Message:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+    Error:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+        code:
+          type: string
+          enum: [mac_missing, mac_mismatch, mac_unbound, account_inactive, otp_invalid, otp_expired, otp_locked]
+    ValidationError:
+      type: object
+      properties:
+        message: { type: string, example: Validation failed. }
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+          example:
+            runs.1.bytes_processed: [The runs.1.bytes_processed field must be at least 0.]
+    RegisterRequest:
+      type: object
+      required: [name, organization, designation, email, password, password_confirmation, terms_accepted]
+      properties:
+        name: { type: string, maxLength: 100, example: Jane Smith }
+        organization: { type: string, maxLength: 150, example: Emergent Consulting Inc. }
+        designation: { type: string, maxLength: 100, example: Data Analyst }
+        email: { type: string, format: email, maxLength: 255, example: jane@example.com }
+        password: { type: string, format: password, minLength: 8, description: 'At least 8 characters with upper and lower case letters and a number.' }
+        password_confirmation: { type: string, format: password }
+        linkedin_url:
+          type: string
+          nullable: true
+          maxLength: 255
+          description: 'Optional LinkedIn profile URL (linkedin.com/in/..., /pub/... or /company/...). "https://" is added if missing.'
+          example: 'https://www.linkedin.com/in/jane-smith'
+        terms_accepted: { type: boolean, description: Must be true., example: true }
+    RegisterResponse:
+      type: object
+      properties:
+        message: { type: string, example: Account created. Enter the 6-digit code sent to your email. }
+        email: { type: string, example: jane@example.com }
+        status: { type: string, example: pending_verification }
+        code_sent: { type: boolean, description: false if the email failed; call resend-otp shortly., example: true }
+        code_expires_in: { type: integer, description: Seconds the code stays valid, example: 600 }
+    VerifyEmailRequest:
+      type: object
+      required: [email, otp]
+      properties:
+        email: { type: string, format: email, example: jane@example.com }
+        otp: { type: string, pattern: '^[0-9]{6}$', example: '482913' }
+        mac_address: { type: string, description: Optional. Send it to be signed in straight away., example: 'AA:BB:CC:DD:EE:FF' }
+    VerifyEmailResponse:
+      type: object
+      required: [message, status]
+      properties:
+        message: { type: string, example: Email verified. The account is active. }
+        status: { type: string, example: approved }
+        token_type: { type: string, example: Bearer }
+        access_token: { type: string }
+        expires_in: { type: integer, example: 31536000 }
+        user:
+          type: object
+          properties:
+            id: { type: integer, example: 5 }
+            name: { type: string, example: Jane Smith }
+            email: { type: string, example: jane@example.com }
+    OtpError:
+      type: object
+      properties:
+        message: { type: string }
+        code: { type: string, enum: [otp_invalid, otp_expired] }
+        errors:
+          type: object
+          additionalProperties: { type: array, items: { type: string } }
+    LoginRequest:
+      type: object
+      required: [email, password, mac_address]
+      properties:
+        email: { type: string, format: email, example: jane@example.com }
+        password: { type: string, format: password }
+        mac_address:
+          type: string
+          description: MAC address of this machine. The token will only work with this value.
+          example: 'AA:BB:CC:DD:EE:FF'
+    TokenResponse:
+      type: object
+      required: [token_type, access_token, expires_in, user]
+      properties:
+        token_type: { type: string, example: Bearer }
+        access_token: { type: string }
+        expires_in: { type: integer, nullable: true, description: Seconds until expiry (about one year), example: 31536000 }
+        user:
+          type: object
+          properties:
+            id: { type: integer, example: 5 }
+            name: { type: string, example: Jane Smith }
+            email: { type: string, example: jane@example.com }
+    User:
+      type: object
+      properties:
+        id: { type: integer, example: 5 }
+        name: { type: string, example: Jane Smith }
+        email: { type: string, example: jane@example.com }
+        organization: { type: string, nullable: true, example: Emergent Consulting Inc. }
+        designation: { type: string, nullable: true, example: Data Analyst }
+        linkedin_url: { type: string, nullable: true, example: 'https://www.linkedin.com/in/jane-smith' }
+        status: { type: string, enum: [pending, approved, rejected, disabled, deactivated], example: approved }
+    RunStatus:
+      type: string
+      enum: [completed, failed, cancelled]
+    AcceleratorRef:
+      type: object
+      required: [key, name]
+      properties:
+        key:
+          type: string
+          maxLength: 64
+          pattern: '^[a-z0-9][a-z0-9._-]*$'
+          description: Stable id of the accelerator. Unknown keys are registered automatically.
+          example: zorvian-data-mapper
+        name: { type: string, maxLength: 150, example: Zorvian Data Mapper }
+        category: { type: string, maxLength: 100, nullable: true, example: Analytics }
+        version: { type: string, maxLength: 32, nullable: true, example: '2.1' }
+    RunInput:
+      type: object
+      required: [run_id, accelerator, status, started_at, bytes_processed]
+      properties:
+        run_id: { type: string, maxLength: 64, description: 'Generated by the app, unique per user. A UUID is recommended.', example: 7f9c2b1e-4d3a-4c55-9a51-0b8e2f6d1a10 }
+        accelerator: { $ref: '#/components/schemas/AcceleratorRef' }
+        status: { $ref: '#/components/schemas/RunStatus' }
+        started_at: { type: string, format: date-time, description: ISO 8601 with offset. Not in the future (10 minutes leeway)., example: '2026-09-07T10:42:00+05:30' }
+        duration_ms: { type: integer, minimum: 0, nullable: true, example: 202000 }
+        files_count: { type: integer, minimum: 0, default: 1, example: 1 }
+        bytes_processed: { type: integer, format: int64, minimum: 0, description: Total size of the input file(s) in bytes, example: 19293798 }
+        input_file_name: { type: string, maxLength: 255, nullable: true, example: sales_Q3_2026.csv }
+        output_file_name: { type: string, maxLength: 255, nullable: true, example: sales_Q3_2026_mapped.csv }
+        app_version: { type: string, maxLength: 32, nullable: true, example: 1.1.0 }
+    PushRunsRequest:
+      type: object
+      required: [runs]
+      properties:
+        runs:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: { $ref: '#/components/schemas/RunInput' }
+    PushRunsResponse:
+      type: object
+      properties:
+        message: { type: string, example: Usage recorded. }
+        received: { type: integer, example: 2 }
+        created: { type: integer, example: 1 }
+        duplicates: { type: integer, example: 1 }
+        run_ids:
+          type: object
+          properties:
+            created: { type: array, items: { type: string } }
+            duplicates: { type: array, items: { type: string } }
+    Run:
+      type: object
+      properties:
+        run_id: { type: string }
+        accelerator: { $ref: '#/components/schemas/AcceleratorRef' }
+        status: { $ref: '#/components/schemas/RunStatus' }
+        started_at: { type: string, format: date-time, description: UTC }
+        duration_ms: { type: integer, nullable: true }
+        files_count: { type: integer }
+        bytes_processed: { type: integer, format: int64 }
+        input_file_name: { type: string, nullable: true }
+        output_file_name: { type: string, nullable: true }
+    RunList:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Run' }
+        meta:
+          type: object
+          properties:
+            current_page: { type: integer }
+            last_page: { type: integer }
+            per_page: { type: integer }
+            total: { type: integer }
+    UsageSummary:
+      type: object
+      properties:
+        period: { type: string, enum: [today, week, month, all] }
+        totals:
+          type: object
+          properties:
+            runs: { type: integer }
+            completed: { type: integer }
+            failed: { type: integer }
+            files_processed: { type: integer }
+            bytes_processed: { type: integer, format: int64 }
+            accelerators_used: { type: integer }
+        accelerators:
+          type: array
+          items:
+            type: object
+            properties:
+              key: { type: string }
+              name: { type: string }
+              category: { type: string, nullable: true }
+              runs: { type: integer }
+              completed: { type: integer }
+              files_processed: { type: integer }
+              bytes_processed: { type: integer, format: int64 }
+              last_used_at: { type: string, format: date-time }
 </script>
-
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const J=o=>JSON.stringify(o,null,2);
+const TOKEN='eyJ0eXAiOiJKV1QiLCJhbGciOi...';
+const MAC='AA:BB:CC:DD:EE:FF';
+const auth=`  -H "Authorization: Bearer ${TOKEN}" \\\n  -H "X-Mac-Address: ${MAC}" \\\n  -H "Accept: application/json"`;
+const curl=(m,p,body)=>`curl -X ${m} "{BASE}${p}" \\\n${auth}`+(body?` \\\n  -H "Content-Type: application/json" \\\n  -d '${J(body)}'`:'');
+const run1={run_id:'7f9c2b1e-4d3a-4c55-9a51-0b8e2f6d1a10',accelerator:{key:'zorvian-data-mapper',name:'Zorvian Data Mapper',category:'Analytics',version:'2.1'},status:'completed',started_at:'2026-09-07T10:42:00+05:30',duration_ms:202000,files_count:1,bytes_processed:19293798,input_file_name:'sales_Q3_2026.csv',output_file_name:'sales_Q3_2026_mapped.csv',app_version:'1.1.0'};
+const run2={run_id:'c41d8e02-77b9-4f0e-a3a2-5d6b1f0e9c37',accelerator:{key:'lumeta-data-cleaner',name:'Lumeta Data Cleaner',category:'Others'},status:'failed',started_at:'2026-09-07T11:05:13+05:30',duration_ms:4100,files_count:1,bytes_processed:33030144};
+const tokenRes={token_type:'Bearer',access_token:TOKEN,expires_in:31535999,user:{id:5,name:'Jane Smith',email:'jane@example.com'}};
+const loginBody={email:'jane@example.com',password:'your-password',mac_address:MAC};
+const loginCurl=`curl -X POST "{BASE}/auth/login" \\\n  -H "Accept: application/json" \\\n  -H "Content-Type: application/json" \\\n  -d '${J(loginBody)}'`;
+const F=(n,t,r,d)=>({n,t,r,d});
+const regBody={name:'Jane Smith',organization:'Emergent Consulting Inc.',designation:'Data Analyst',email:'jane@example.com',password:'Secret123',password_confirmation:'Secret123',linkedin_url:'https://www.linkedin.com/in/jane-smith',terms_accepted:true};
+const pub=(p,body)=>`curl -X POST "{BASE}${p}" \\\n  -H "Accept: application/json" \\\n  -H "Content-Type: application/json" \\\n  -d '${J(body)}'`;
+const REG=[
+ {m:'POST',p:'/auth/register',open:true,d:'Creates the account with status <code>pending</code> and emails a 6-digit code. If the email belongs to an account that was never verified, that account is updated instead and a new code is sent.',
+  fields:[F('name','string',1,'Full name, max 100.'),F('organization','string',1,'Organisation name, max 150.'),F('designation','string',1,'Job title, max 100.'),F('email','string',1,'Must not belong to a verified account.'),F('password','string',1,'At least 8 characters with upper and lower case letters and a number.'),F('password_confirmation','string',1,'Same as <code>password</code>.'),F('linkedin_url','string',0,'LinkedIn profile URL: <code>linkedin.com/in/…</code>, <code>/pub/…</code> or <code>/company/…</code>. <code>https://</code> is added if missing.'),F('terms_accepted','boolean',1,'Must be <code>true</code>: the user accepted the Terms of Use.')],
+  req:pub('/auth/register',regBody),
+  res:[['201 Created',{message:'Account created. Enter the 6-digit code sent to your email.',email:'jane@example.com',status:'pending_verification',code_sent:true,code_expires_in:600},1],['422',{message:'Validation failed.',errors:{email:['The email has already been taken.'],linkedin_url:['Enter a LinkedIn profile URL, like https://www.linkedin.com/in/your-name.']}}]],
+  codes:['429 rate limit']},
+ {m:'POST',p:'/auth/verify-email',open:true,d:'Checks the code. On success the account is approved and the welcome email goes out. With <code>mac_address</code>, the response also includes a device-bound token, the same as <code>/auth/login</code>.',
+  fields:[F('email','string',1,'The email used to register.'),F('otp','string',1,'The 6-digit code from the email.'),F('mac_address','string',0,'This machine\u2019s MAC address. Include it to sign the user in straight away.')],
+  req:pub('/auth/verify-email',{email:'jane@example.com',otp:'482913',mac_address:MAC}),
+  res:[['200 OK',Object.assign({message:'Email verified. The account is active.',status:'approved'},tokenRes),1],['422',{message:'Invalid code, or no account is waiting for verification with this email.',code:'otp_invalid',errors:{otp:['Invalid code, or no account is waiting for verification with this email.']}}],['429',{message:'Too many incorrect codes. Request a new code.',code:'otp_locked'}]],
+  codes:['422 otp_expired']},
+ {m:'POST',p:'/auth/resend-otp',open:true,d:'Emails a new code and cancels the old one. The reply is the same whether or not the email has a pending account, so it cannot be used to discover accounts.',
+  fields:[F('email','string',1,'The email used to register.')],
+  req:pub('/auth/resend-otp',{email:'jane@example.com'}),
+  res:[['200 OK',{message:'If this email is waiting for verification, a new code has been sent.'},1],['429',{message:'Please wait 42 seconds before requesting another code.',retry_after:42}]],
+  codes:['422 validation','503 email failed']}
+];
+const EP={auth:[
+ {m:'POST',p:'/auth/login',open:true,d:'Checks the credentials and returns a token bound to this machine. The email must be verified and the account approved.',
+  fields:[F('email','string',1,'Registered email address.'),F('password','string',1,'Account password.'),F('mac_address','string',1,'MAC address of this machine: <code>AA:BB:CC:DD:EE:FF</code>, <code>AA-BB-CC-DD-EE-FF</code> or <code>AABBCCDDEEFF</code>. Send the same value as <code>X-Mac-Address</code> on every later call.')],
+  req:loginCurl,res:[['200 OK',tokenRes,1],['401',{message:'Invalid email or password.'}],['403',{message:'Your account is awaiting admin approval.'}]],codes:['422 validation','429 rate limit']},
+ {m:'POST',p:'/auth/refresh',d:'Issues a new token for the same machine and revokes the current one. Use it if you want to rotate tokens; it is not required, since tokens last a year.',
+  req:curl('POST','/auth/refresh'),res:[['200 OK',tokenRes,1]],codes:['401','403 account_inactive','422 mac_missing','429']},
+ {m:'POST',p:'/auth/logout',d:'Revokes the current token and its device binding. Call it when the user signs out.',
+  req:curl('POST','/auth/logout'),res:[['200 OK',{message:'Logged out successfully.'},1]],codes:['401','403 account_inactive','422 mac_missing']},
+ {m:'GET',p:'/auth/me',d:'Returns the signed-in user’s profile. Useful on app start to check that the stored token still works.',
+  req:curl('GET','/auth/me'),res:[['200 OK',{id:5,name:'Jane Smith',email:'jane@example.com',organization:'Emergent Consulting Inc.',designation:'Data Analyst',linkedin_url:'https://www.linkedin.com/in/jane-smith',status:'approved'},1]],codes:['401','403 account_inactive','422 mac_missing']}
+],usage:[
+ {m:'POST',p:'/usage/runs',d:'Reports finished runs. Send 1 to 100 per request. Runs already received (same <code>run_id</code> for this user) are skipped and listed under <code>duplicates</code>. If any run is invalid, the whole request is rejected with 422 and nothing is saved.',
+  fields:[F('runs','array',1,'1 to 100 runs.'),F('runs[].run_id','string',1,'Unique id generated by the app, max 64 characters. Use a UUID.'),F('runs[].accelerator.key','string',1,'Stable id: lowercase letters, digits, <code>.</code> <code>_</code> <code>-</code>, max 64.'),F('runs[].accelerator.name','string',1,'Display name. The latest value sent is kept.'),F('runs[].accelerator.category','string',0,'For example <code>Analytics</code>.'),F('runs[].accelerator.version','string',0,'Accelerator version used.'),F('runs[].status','string',1,'<code>completed</code>, <code>failed</code> or <code>cancelled</code>. Only send finished runs.'),F('runs[].started_at','date-time',1,'ISO 8601 with offset. No more than 10 minutes in the future.'),F('runs[].bytes_processed','integer',1,'Total size of the input file(s) in bytes.'),F('runs[].files_count','integer',0,'Files processed. Default 1.'),F('runs[].duration_ms','integer',0,'Run time in milliseconds.'),F('runs[].input_file_name','string',0,'File name only, no path. Max 255.'),F('runs[].output_file_name','string',0,'File name only, no path. Max 255.'),F('runs[].app_version','string',0,'Desktop app version.')],
+  req:curl('POST','/usage/runs',{runs:[run1,run2]}),
+  res:[['201 Created',{message:'Usage recorded.',received:2,created:2,duplicates:0,run_ids:{created:[run1.run_id,run2.run_id],duplicates:[]}},1],['200 OK, batch sent again',{message:'Usage recorded.',received:2,created:0,duplicates:2,run_ids:{created:[],duplicates:[run1.run_id,run2.run_id]}},1],['422',{message:'Validation failed. No runs were saved.',errors:{'runs.1.bytes_processed':['The runs.1.bytes_processed field must be at least 0.']}}]],
+  codes:['401','403 account_inactive','422 mac_missing','429']},
+ {m:'GET',p:'/usage/summary',d:'Totals for the signed-in user and a row per accelerator, most used first. Feeds the Dashboard and Usage History tiles.',
+  fields:[F('period','query',0,'<code>today</code>, <code>week</code> (from Monday), <code>month</code> (default) or <code>all</code>. Periods follow server time (UTC).')],
+  req:curl('GET','/usage/summary?period=month'),
+  res:[['200 OK',{period:'month',totals:{runs:147,completed:129,failed:18,files_processed:152,bytes_processed:4509715660,accelerators_used:9},accelerators:[{key:'zorvian-data-mapper',name:'Zorvian Data Mapper',category:'Analytics',runs:30,completed:25,files_processed:31,bytes_processed:552337408,last_used_at:'2026-09-07T05:12:00+00:00'}]},1]],
+  codes:['401','403 account_inactive','422']},
+ {m:'GET',p:'/usage/runs',d:'The signed-in user’s runs as stored on the server, newest first, one page at a time.',
+  fields:[F('period','query',0,'<code>today</code>, <code>week</code>, <code>month</code> (default) or <code>all</code>.'),F('status','query',0,'<code>completed</code>, <code>failed</code> or <code>cancelled</code>.'),F('accelerator','query',0,'Accelerator key.'),F('per_page','query',0,'1 to 100. Default 20.'),F('page','query',0,'Default 1.')],
+  req:curl('GET','/usage/runs?period=all&status=completed&page=1'),
+  res:[['200 OK',{data:[{run_id:run1.run_id,accelerator:run1.accelerator,status:'completed',started_at:'2026-09-07T05:12:00+00:00',duration_ms:202000,files_count:1,bytes_processed:19293798,input_file_name:'sales_Q3_2026.csv',output_file_name:'sales_Q3_2026_mapped.csv'}],meta:{current_page:1,last_page:8,per_page:20,total:147}},1]],
+  codes:['401','403 account_inactive','422']}
+]};
+let n=0;
+const box=(label,text,cls)=>{const id='c'+(n++);return `<div class="codebox"><div class="lbl"><span class="${cls||''}">${esc(label)}</span><button class="copy" data-copy="${id}">Copy</button></div><pre id="${id}" data-raw="${esc(text)}"></pre></div>`};
+const card=e=>`<article class="ep-card" id="${e.p.replace(/\W+/g,'-').slice(1)}">
+ <div class="ep-head"><span class="m ${e.m}">${e.m}</span><span class="path">${esc(e.p)}</span><span class="lock">${e.open?'No token needed':'Token and MAC required'}</span></div>
+ <div class="ep-body"><div><p>${e.d}</p>${e.fields?`<div class="scroll"><table class="stack"><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody>${e.fields.map(f=>`<tr><td class="f">${esc(f.n)}${f.r?'<span class="req" title="required"> *</span>':''}</td><td class="t">${f.t}</td><td>${f.d}</td></tr>`).join('')}</tbody></table></div>`:''}
+ <p style="margin-top:14px;font-size:14px;color:var(--muted)">Other responses</p><div class="codes">${e.codes.map(c=>`<span>${esc(c)}</span>`).join('')}</div></div>
+ <div>${box('Request',e.req)}${e.res.map(r=>box(r[0],J(r[1]),r[2]?'ok':'bad')).join('')}</div></div></article>`;
+document.getElementById('ep-reg').innerHTML=REG.map(card).join('');
+document.getElementById('ep-auth').innerHTML=EP.auth.map(card).join('');
+document.getElementById('ep-usage').innerHTML=EP.usage.map(card).join('');
+document.getElementById('qs1').innerHTML='<p><b>1. Sign in</b></p>'+box('Request',loginCurl);
+document.getElementById('qs2').innerHTML='<p><b>2. Report a finished run</b></p>'+box('Request',curl('POST','/usage/runs',{runs:[run1]}));
+const ERR=[['401','none','Token missing, invalid, expired or revoked (<code>Unauthenticated.</code>), or wrong password at login.','Clear the token and ask the user to sign in.'],['401','mac_mismatch','The MAC differs from the one bound at login. The token has been revoked.','Sign in again from this machine.'],['401','mac_unbound','The token has no device binding. It has been revoked.','Sign in again.'],['403','none','At login: email not verified, or account pending, disabled, deactivated or rejected. The message says which.','Show the message. Do not retry.'],['403','account_inactive','The account was disabled or deactivated after sign-in. The token has been revoked.','Show the message and sign the user out.'],['422','otp_invalid','Wrong verification code, or no account is waiting for verification with that email.','Let the user re-type the code.'],['422','otp_expired','The code is older than 10 minutes.','Call resend-otp and ask for the new code.'],['429','otp_locked','5 wrong codes: the code was burned.','Call resend-otp, then verify with the new code.'],['422','mac_missing','The <code>X-Mac-Address</code> header was not sent.','Fix the client: send the header on every call.'],['422','none','Validation failed. <code>errors</code> maps each field to its messages.','Fix the reported fields. For usage pushes, nothing was saved.'],['429','none','Rate limit hit.','Wait for <code>Retry-After</code> seconds.'],['5xx','none','Server error.','Keep queued runs and retry later.']];
+document.getElementById('err-rows').innerHTML=ERR.map(r=>`<tr><td class="f">${r[0]}</td><td class="t">${r[1]==='none'?'—':r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('');
+document.getElementById('spec-pre').textContent=document.getElementById('spec').textContent.trim();
+const base=document.getElementById('base');
+const fill=()=>{const b=(base.value.trim()||'http://127.0.0.1:8000/api').replace(/\/+$/,'');document.querySelectorAll('pre[data-raw]').forEach(p=>{p.textContent=p.dataset.raw.split('{BASE}').join(b)})};
+try{const s=localStorage.getItem('ia-api-base');if(s)base.value=s}catch(e){}
+base.addEventListener('input',()=>{fill();try{localStorage.setItem('ia-api-base',base.value)}catch(e){}});
+fill();
+document.addEventListener('click',ev=>{const b=ev.target.closest('button.copy');if(!b)return;const t=document.getElementById(b.dataset.copy).textContent;const done=ok=>{b.textContent=ok?'Copied':'Select and copy';setTimeout(()=>b.textContent='Copy',1600)};try{navigator.clipboard.writeText(t).then(()=>done(1),()=>done(0))}catch(e){done(0)}});
+}
+</script>
 </body>
 </html>

@@ -34,6 +34,16 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        // API sign-up: 10 registrations an hour per IP.
+        RateLimiter::for('api-register', function (Request $request) {
+            return Limit::perHour(10)->by('api-register:'.$request->ip());
+        });
+
+        // OTP verify / resend: 10 a minute per IP (per-email limits live in RegistrationService).
+        RateLimiter::for('api-otp', function (Request $request) {
+            return Limit::perMinute(10)->by('api-otp:'.$request->ip());
+        });
+
         // Authenticated API calls: 60 a minute per user.
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());

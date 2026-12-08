@@ -63,6 +63,23 @@
 
         </div>
 
+        {{-- LinkedIn --}}
+        <div class="mb-4">
+            <label for="linkedin_url" class="block text-sm font-medium text-ia-text mb-1.5">
+                LinkedIn Profile <span class="font-normal text-slate-400">(optional)</span>
+            </label>
+            <input
+                wire:model="linkedin_url"
+                id="linkedin_url" type="url" inputmode="url" autocomplete="url"
+                placeholder="https://www.linkedin.com/in/your-name"
+                class="w-full px-4 py-2.5 rounded-lg border text-sm text-ia-text bg-white
+                       border-slate-300 placeholder-slate-400
+                       focus:outline-none focus:ring-2 focus:ring-ia-primary/40 focus:border-ia-primary
+                       transition @error('linkedin_url') border-ia-error focus:ring-ia-error/30 @enderror"
+            >
+            @error('linkedin_url') <p class="mt-1.5 text-xs text-ia-error">{{ $message }}</p> @enderror
+        </div>
+
         {{-- Password --}}
         <div class="mb-4" x-data="{ show: false }">
             <label for="password" class="block text-sm font-medium text-ia-text mb-1.5">Password</label>

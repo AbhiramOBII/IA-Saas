@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\IssuesDeviceTokens;
 use App\Http\Controllers\Controller;
 use App\Models\TokenMacBinding;
 use App\Models\User;
@@ -12,8 +13,7 @@ use Illuminate\Support\Facades\Validator;
 
 class AuthController extends Controller
 {
-    // MAC address: AA:BB:CC:DD:EE:FF | AA-BB-CC-DD-EE-FF | AABBCCDDEEFF
-    private const MAC_REGEX = '/^([0-9A-Fa-f]{2}[:\-]){5}([0-9A-Fa-f]{2})$|^[0-9A-Fa-f]{12}$/';
+    use IssuesDeviceTokens;
 
     // ----------------------------------------------------------------
     //  POST /api/auth/login
@@ -108,6 +108,7 @@ class AuthController extends Controller
             'email'        => $user->email,
             'organization' => $user->organization,
             'designation'  => $user->designation,
+            'linkedin_url' => $user->linkedin_url,
             'status'       => $user->status,
         ]);
     }
@@ -115,33 +116,6 @@ class AuthController extends Controller
     // ----------------------------------------------------------------
     //  Helpers
     // ----------------------------------------------------------------
-
-    /**
-     * Create a personal access token for the user, bind it to the given
-     * MAC address, and build the JSON auth response.
-     */
-    private function issueToken(User $user, string $mac): JsonResponse
-    {
-        $result = $user->createToken('desktop-app');
-        $token  = $result->token;
-
-        TokenMacBinding::bind($token->id, $mac);
-
-        $expiresIn = $token->expires_at
-            ? (int) round(now()->diffInSeconds($token->expires_at, false))
-            : null;
-
-        return response()->json([
-            'token_type'   => 'Bearer',
-            'access_token' => $result->accessToken,
-            'expires_in'   => $expiresIn,
-            'user' => [
-                'id'    => $user->id,
-                'name'  => $user->name,
-                'email' => $user->email,
-            ],
-        ]);
-    }
 
     private function inactiveMessage(string $status): string
     {

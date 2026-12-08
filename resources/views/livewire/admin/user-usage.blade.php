@@ -44,6 +44,9 @@
             </div>
         </div>
         <div class="flex items-center gap-3 flex-wrap">
+            @if($user->linkedin_url)
+                <a href="{{ $user->linkedin_url }}" target="_blank" rel="noopener noreferrer" class="text-sm text-ia-primary hover:underline">LinkedIn</a>
+            @endif
             <a href="{{ route('admin.users.edit', $user->id) }}" wire:navigate class="text-sm text-ia-primary hover:underline">Edit profile</a>
             <div class="flex rounded-lg border border-slate-200 bg-white overflow-hidden text-sm">
                 @foreach($periods as $val => $label)

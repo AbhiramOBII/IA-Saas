@@ -41,7 +41,7 @@
 
         <div class="px-6 py-5 border-b border-slate-100">
             <h2 class="text-base font-semibold text-ia-text">Profile Details</h2>
-            <p class="text-sm text-slate-400 mt-0.5">Update the user's name, organisation and designation.</p>
+            <p class="text-sm text-slate-400 mt-0.5">Update the user's name, organisation, designation and LinkedIn profile.</p>
         </div>
 
         <form wire:submit="save" class="px-6 py-6 space-y-5">
@@ -78,6 +78,17 @@
                                   @error('designation') border-ia-error focus:ring-ia-error/30 @enderror">
                     @error('designation') <p class="mt-1 text-xs text-ia-error">{{ $message }}</p> @enderror
                 </div>
+            </div>
+
+            {{-- LinkedIn --}}
+            <div>
+                <label for="linkedin_url" class="block text-sm font-medium text-ia-text mb-1.5">LinkedIn Profile</label>
+                <input wire:model="linkedin_url" id="linkedin_url" type="url" placeholder="https://www.linkedin.com/in/your-name"
+                       class="w-full px-4 py-2.5 rounded-lg border text-sm bg-white
+                              border-slate-300 focus:outline-none focus:ring-2 focus:ring-ia-primary/40
+                              focus:border-ia-primary transition
+                              @error('linkedin_url') border-ia-error focus:ring-ia-error/30 @enderror">
+                @error('linkedin_url') <p class="mt-1 text-xs text-ia-error">{{ $message }}</p> @enderror
             </div>
 
             {{-- Actions --}}

@@ -16,6 +16,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'name',
         'organization',
         'designation',
+        'linkedin_url',
         'email',
         'password',
         'is_admin',

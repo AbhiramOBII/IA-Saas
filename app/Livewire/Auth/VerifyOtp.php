@@ -2,21 +2,12 @@
 
 namespace App\Livewire\Auth;
 
-use App\Mail\VerifyEmailOtp;
-use App\Mail\WelcomeApproved;
-use App\Models\EmailVerificationOtp;
-use App\Models\User;
-use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\RateLimiter;
+use App\Services\RegistrationService as Reg;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 
 class VerifyOtp extends Component
 {
-    private const MAX_VERIFY_ATTEMPTS = 5;   // wrong codes allowed per issued code
-    private const RESEND_COOLDOWN     = 60;  // seconds between resends
-    private const MAX_RESENDS_PER_HOUR = 5;
-
     public string $otp   = '';
     public string $email = '';
 
@@ -45,114 +36,42 @@ class VerifyOtp extends Component
         return $masked . '@' . $domain;
     }
 
-    public function verify(): void
+    public function verify(Reg $registration): void
     {
         $this->validate(['otp' => ['required', 'digits:6']]);
 
-        $attemptsKey = $this->attemptsKey();
+        [$result] = $registration->verify($this->email, $this->otp);
 
-        if (RateLimiter::tooManyAttempts($attemptsKey, self::MAX_VERIFY_ATTEMPTS)) {
-            $this->addError('otp', 'Too many incorrect codes. Please request a new code.');
+        match ($result) {
+            Reg::VERIFIED  => null,
+            Reg::TOO_MANY  => $this->addError('otp', 'Too many incorrect codes. Please request a new code.'),
+            Reg::EXPIRED   => $this->addError('otp', 'This code has expired. Please request a new one.'),
+            default        => $this->addError('otp', 'Invalid code. Please check and try again.'),
+        };
+
+        if ($result !== Reg::VERIFIED) {
             return;
         }
 
-        $record = EmailVerificationOtp::where('email', $this->email)->first();
-
-        if (! $record || ! hash_equals($record->otp, $this->otp)) {
-            RateLimiter::hit($attemptsKey, 600);
-
-            if (RateLimiter::tooManyAttempts($attemptsKey, self::MAX_VERIFY_ATTEMPTS)) {
-                // Burn the code so it can't be guessed further.
-                EmailVerificationOtp::where('email', $this->email)->delete();
-                $this->addError('otp', 'Too many incorrect codes. Please request a new code.');
-                return;
-            }
-
-            $this->addError('otp', 'Invalid code. Please check and try again.');
-            return;
-        }
-
-        if ($record->isExpired()) {
-            $record->delete();
-            $this->addError('otp', 'This code has expired. Please request a new one.');
-            return;
-        }
-
-        $user = User::where('email', $this->email)->first();
-
-        if (! $user) {
-            $record->delete();
-            $this->redirect(route('register'), navigate: true);
-            return;
-        }
-
-        // Mark email as verified and auto-approve
-        $user->update([
-            'email_verified_at' => now(),
-            'status'            => 'approved',
-        ]);
-
-        $record->delete();
-        RateLimiter::clear($attemptsKey);
         session()->forget('registered_email');
-
-        // Send welcome email with download link. A mail failure must not
-        // undo a successful verification.
-        try {
-            Mail::to($user->email)->send(
-                new WelcomeApproved($user, config('app.download_url', '#'))
-            );
-        } catch (\Throwable $e) {
-            report($e);
-        }
-
         $this->redirect(route('auth.verified'), navigate: true);
     }
 
-    public function resend(): void
+    public function resend(Reg $registration): void
     {
-        $user = User::where('email', $this->email)->whereNull('email_verified_at')->first();
-
-        if (! $user) {
-            $this->redirect(route('register'), navigate: true);
-            return;
-        }
-
-        $cooldownKey = 'otp-resend-cooldown:'.strtolower($this->email);
-        $hourlyKey   = 'otp-resend-hourly:'.strtolower($this->email);
-
-        if (RateLimiter::tooManyAttempts($cooldownKey, 1)) {
-            $this->addError('otp', 'Please wait '.RateLimiter::availableIn($cooldownKey).' seconds before requesting another code.');
-            return;
-        }
-
-        if (RateLimiter::tooManyAttempts($hourlyKey, self::MAX_RESENDS_PER_HOUR)) {
-            $this->addError('otp', 'Too many codes requested. Please try again later.');
-            return;
-        }
-
-        RateLimiter::hit($cooldownKey, self::RESEND_COOLDOWN);
-        RateLimiter::hit($hourlyKey, 3600);
-
-        $otp = EmailVerificationOtp::generate($user->email);
-        RateLimiter::clear($this->attemptsKey());
-
         $this->otp       = '';
         $this->resent    = false;
         $this->mailError = null;
 
-        try {
-            Mail::to($user->email)->send(new VerifyEmailOtp($otp, $user->name));
-            $this->resent = true;
-        } catch (\Throwable $e) {
-            report($e);
-            $this->mailError = 'We could not send your code just now. Please try again in a minute.';
-        }
-    }
+        [$result, $wait] = $registration->resend($this->email);
 
-    private function attemptsKey(): string
-    {
-        return 'otp-verify:'.strtolower($this->email);
+        match ($result) {
+            Reg::SENT        => $this->resent = true,
+            Reg::COOLDOWN    => $this->addError('otp', "Please wait {$wait} seconds before requesting another code."),
+            Reg::TOO_MANY    => $this->addError('otp', 'Too many codes requested. Please try again later.'),
+            Reg::MAIL_FAILED => $this->mailError = 'We could not send your code just now. Please try again in a minute.',
+            default          => $this->redirect(route('register'), navigate: true),
+        };
     }
 
     public function render()

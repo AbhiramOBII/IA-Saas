@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\RegistrationController;
 use App\Http\Controllers\Api\UsageController;
 use Illuminate\Support\Facades\Route;
 
@@ -11,6 +12,9 @@ use Illuminate\Support\Facades\Route;
 |
 | Desktop-app authentication via Laravel Passport personal access tokens.
 |
+|  POST   /api/auth/register     - Create an account, email a 6-digit code (throttled)
+|  POST   /api/auth/verify-email - Confirm the code; with mac_address also signs in
+|  POST   /api/auth/resend-otp   - Email a new code
 |  POST   /api/auth/login     - Exchange credentials for a device-bound token (throttled)
 |  POST   /api/auth/refresh   - Rotate the current token       [auth:api]
 |  POST   /api/auth/logout    - Revoke the current token        [auth:api]
@@ -19,6 +23,17 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::prefix('auth')->name('api.auth.')->group(function () {
+
+    // Public endpoints: sign-up from the desktop app
+    Route::post('/register', [RegistrationController::class, 'register'])
+        ->middleware('throttle:api-register')
+        ->name('register');
+    Route::post('/verify-email', [RegistrationController::class, 'verifyEmail'])
+        ->middleware('throttle:api-otp')
+        ->name('verify-email');
+    Route::post('/resend-otp', [RegistrationController::class, 'resendOtp'])
+        ->middleware('throttle:api-otp')
+        ->name('resend-otp');
 
     // Public endpoint
     Route::post('/login', [AuthController::class, 'login'])
