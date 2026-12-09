@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\RegistrationController;
 use App\Http\Controllers\Api\UsageController;
 use Illuminate\Support\Facades\Route;
@@ -15,6 +16,8 @@ use Illuminate\Support\Facades\Route;
 |  POST   /api/auth/register     - Create an account, email a 6-digit code (throttled)
 |  POST   /api/auth/verify-email - Confirm the code; with mac_address also signs in
 |  POST   /api/auth/resend-otp   - Email a new code
+|  POST   /api/auth/forgot-password - Email a 6-digit password reset code (throttled)
+|  POST   /api/auth/reset-password  - Set a new password with the code; revokes all tokens
 |  POST   /api/auth/login     - Exchange credentials for a device-bound token (throttled)
 |  POST   /api/auth/refresh   - Rotate the current token       [auth:api]
 |  POST   /api/auth/logout    - Revoke the current token        [auth:api]
@@ -34,6 +37,14 @@ Route::prefix('auth')->name('api.auth.')->group(function () {
     Route::post('/resend-otp', [RegistrationController::class, 'resendOtp'])
         ->middleware('throttle:api-otp')
         ->name('resend-otp');
+
+    // Public endpoints: forgot password
+    Route::post('/forgot-password', [PasswordResetController::class, 'forgot'])
+        ->middleware('throttle:api-password')
+        ->name('forgot-password');
+    Route::post('/reset-password', [PasswordResetController::class, 'reset'])
+        ->middleware('throttle:api-password')
+        ->name('reset-password');
 
     // Public endpoint
     Route::post('/login', [AuthController::class, 'login'])

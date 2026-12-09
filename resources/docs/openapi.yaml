@@ -1,10 +1,10 @@
 openapi: 3.0.3
 info:
   title: Intelligent Accelerators API
-  version: 1.4.0
+  version: 1.5.0
   description: |
-    API used by the Intelligent Accelerators desktop app to register, sign in and
-    report accelerator usage.
+    API used by the Intelligent Accelerators desktop app to register, sign in,
+    reset a forgotten password and report accelerator usage.
 
     Every call except login needs two headers:
     `Authorization: Bearer <access_token>` and `X-Mac-Address: <the MAC sent at login>`.
@@ -16,6 +16,7 @@ servers:
 tags:
   - name: Registration
   - name: Authentication
+  - name: Password reset
   - name: Usage
 paths:
   /auth/register:
@@ -179,6 +180,79 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/AccountInactive' }
         '422': { $ref: '#/components/responses/MacMissing' }
+  /auth/forgot-password:
+    post:
+      tags: [Password reset]
+      summary: Email a password reset code
+      description: |
+        Emails a 6-digit code, valid for 15 minutes, to an approved account with a
+        verified email. Returns the same 200 message for every email, so it cannot be
+        used to discover accounts. A new code cancels the previous one. One request a
+        minute and 5 an hour per email, whether or not it has an account.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email, example: jane@example.com }
+      responses:
+        '200':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string, example: 'If an active account uses this email, a 6-digit reset code has been sent to it.' }
+                  code_expires_in: { type: integer, description: Seconds the code stays valid., example: 900 }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429':
+          description: Wait before asking again (per-email limit), or the IP rate limit
+          headers:
+            Retry-After: { schema: { type: integer } }
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  retry_after: { type: integer, example: 42 }
+  /auth/reset-password:
+    post:
+      tags: [Password reset]
+      summary: Set a new password with the emailed code
+      description: |
+        Checks the code and sets the new password. Every token the user holds is
+        revoked, so all devices are signed out, and a "password changed" email is
+        sent. With `mac_address` the response also carries a new device-bound token,
+        the same as `/auth/login`. A code works once; 5 wrong codes burn it.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ResetPasswordRequest' }
+      responses:
+        '200':
+          description: Password changed. Token fields are present only when mac_address was sent.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResetPasswordResponse' }
+        '422':
+          description: Wrong or expired code (`code` is `reset_code_invalid` or `reset_code_expired`), or validation failed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResetCodeError' }
+              example: { message: 'Invalid code, or no reset was requested for this email.', code: reset_code_invalid, errors: { code: ['Invalid code, or no reset was requested for this email.'] } }
+        '429':
+          description: Too many wrong codes (`code` is `reset_code_locked`), or the IP rate limit
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
   /usage/runs:
     post:
       tags: [Usage]
@@ -397,6 +471,37 @@ components:
       properties:
         message: { type: string }
         code: { type: string, enum: [otp_invalid, otp_expired] }
+        errors:
+          type: object
+          additionalProperties: { type: array, items: { type: string } }
+    ResetPasswordRequest:
+      type: object
+      required: [email, code, password, password_confirmation]
+      properties:
+        email: { type: string, format: email, example: jane@example.com }
+        code: { type: string, pattern: '^[0-9]{6}$', example: '730415' }
+        password: { type: string, format: password, description: At least 8 characters with upper and lower case letters and a number., example: NewSecret123 }
+        password_confirmation: { type: string, format: password, example: NewSecret123 }
+        mac_address: { type: string, description: Optional. Send it to be signed in straight away., example: 'AA:BB:CC:DD:EE:FF' }
+    ResetPasswordResponse:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string, example: Password changed. All devices have been signed out. }
+        token_type: { type: string, example: Bearer }
+        access_token: { type: string }
+        expires_in: { type: integer, example: 31536000 }
+        user:
+          type: object
+          properties:
+            id: { type: integer, example: 5 }
+            name: { type: string, example: Jane Smith }
+            email: { type: string, example: jane@example.com }
+    ResetCodeError:
+      type: object
+      properties:
+        message: { type: string }
+        code: { type: string, enum: [reset_code_invalid, reset_code_expired] }
         errors:
           type: object
           additionalProperties: { type: array, items: { type: string } }
