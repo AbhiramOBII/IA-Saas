@@ -44,6 +44,15 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(10)->by('api-otp:'.$request->ip());
         });
 
+        // Forgot / reset password: 10 a minute and 30 an hour per IP
+        // (per-email limits live in PasswordResetService).
+        RateLimiter::for('api-password', function (Request $request) {
+            return [
+                Limit::perMinute(10)->by('api-password:'.$request->ip()),
+                Limit::perHour(30)->by('api-password-hourly:'.$request->ip()),
+            ];
+        });
+
         // Authenticated API calls: 60 a minute per user.
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
