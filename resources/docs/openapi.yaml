@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Intelligent Accelerators API
-  version: 1.5.0
+  version: 1.6.0
   description: |
     API used by the Intelligent Accelerators desktop app to register, sign in,
     reset a forgotten password and report accelerator usage.
@@ -180,6 +180,39 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/AccountInactive' }
         '422': { $ref: '#/components/responses/MacMissing' }
+  /auth/status:
+    get:
+      tags: [Authentication]
+      summary: Check in the background whether the account is still active
+      description: |
+        Made for polling. Answers 200 for any unexpired token this server issued, even one
+        that was revoked because an admin disabled the account, so the app learns the reason.
+        Wait `check_again_in` seconds between calls. Has its own rate limit: 30 a minute per
+        token and 300 a minute per IP address.
+      parameters: [ { $ref: '#/components/parameters/MacHeader' } ]
+      responses:
+        '200':
+          description: Current status. Keep running only if `active` and `session_valid` are both true.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountStatus' }
+              examples:
+                active:
+                  value: { active: true, session_valid: true, status: approved, code: null, message: Your account is active., check_again_in: 300 }
+                disabled:
+                  value: { active: false, session_valid: false, status: disabled, code: account_disabled, message: Your account has been temporarily disabled. Please contact support., check_again_in: 300 }
+                signed_out:
+                  value: { active: true, session_valid: false, status: approved, code: session_revoked, message: Your session has ended. Please sign in again., check_again_in: 300 }
+        '401':
+          description: |
+            Token missing, malformed or expired (`code` is `token_invalid`), or a device
+            problem (`mac_mismatch` or `mac_unbound`, token revoked).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { message: Unauthenticated., code: token_invalid }
+        '422': { $ref: '#/components/responses/MacMissing' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /auth/forgot-password:
     post:
       tags: [Password reset]
@@ -407,7 +440,21 @@ components:
         message: { type: string }
         code:
           type: string
-          enum: [mac_missing, mac_mismatch, mac_unbound, account_inactive, otp_invalid, otp_expired, otp_locked]
+          enum: [token_invalid, mac_missing, mac_mismatch, mac_unbound, account_inactive, otp_invalid, otp_expired, otp_locked]
+    AccountStatus:
+      type: object
+      required: [active, session_valid, status, code, message, check_again_in]
+      properties:
+        active: { type: boolean, description: The account is approved and its email is verified. }
+        session_valid: { type: boolean, description: This token can still be used for other calls. }
+        status: { type: string, enum: [pending, approved, rejected, disabled, deactivated] }
+        code:
+          type: string
+          nullable: true
+          description: Null when all is well, otherwise the reason.
+          enum: [null, account_pending, account_rejected, account_disabled, account_deactivated, email_unverified, session_revoked]
+        message: { type: string, description: Text that can be shown to the user. }
+        check_again_in: { type: integer, description: Seconds to wait before the next check., example: 300 }
     ValidationError:
       type: object
       properties:
