@@ -4,16 +4,22 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Api\Concerns\IssuesDeviceTokens;
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\VerifyMacAddress;
 use App\Models\TokenMacBinding;
 use App\Models\User;
+use App\Support\BearerTokenLookup;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 
 class AuthController extends Controller
 {
     use IssuesDeviceTokens;
+
+    /** Seconds the desktop app should wait between background status checks. */
+    private const STATUS_INTERVAL = 300;
 
     // ----------------------------------------------------------------
     //  POST /api/auth/login
@@ -44,17 +50,17 @@ class AuthController extends Controller
             return response()->json(['message' => 'Invalid email or password.'], 401);
         }
 
-        // 2. Email must be verified
-        if (! $user->email_verified_at) {
-            return response()->json(['message' => 'Please verify your email address before signing in.'], 403);
+        // 2. Account must be active: not deactivated, disabled or pending, and
+        //    with a verified email. `code` tells the app which one it is.
+        if ($reason = $user->inactiveReason()) {
+            return response()->json([
+                'message' => $reason['message'],
+                'code'    => $reason['code'],
+                'status'  => $user->status,
+            ], 403);
         }
 
-        // 3. Account must be active
-        if ($user->status !== 'approved') {
-            return response()->json(['message' => $this->inactiveMessage($user->status)], 403);
-        }
-
-        // 4. Issue a token directly (no OAuth round-trip) and bind it to the device
+        // 3. Issue a token directly (no OAuth round-trip) and bind it to the device
         return $this->issueToken($user, $request->mac_address);
     }
 
@@ -114,17 +120,61 @@ class AuthController extends Controller
     }
 
     // ----------------------------------------------------------------
+    //  GET /api/auth/status
+    //  Header: Authorization: Bearer <token>, X-Mac-Address: <mac>
+    //  Polled by the desktop app in the background. Answers 200 for any
+    //  token we issued, even one that was revoked when an admin disabled
+    //  the account, so the app learns why it must stop.
+    // ----------------------------------------------------------------
+    public function status(Request $request, BearerTokenLookup $tokens, VerifyMacAddress $verifyMac): JsonResponse
+    {
+        $token = $tokens->find($request->bearerToken());
+        $user  = $token ? User::find($token->user_id) : null;
+
+        if (! $user) {
+            return $this->unknownToken();
+        }
+
+        // A revoked token has lost its device binding, so there is no MAC to
+        // check. It only reveals the account's status, nothing personal.
+        if ($token->revoked) {
+            return $this->statusPayload($user, false);
+        }
+
+        // Live token: same guard and device check as every other endpoint
+        Auth::shouldUse('api');
+
+        if (! $request->user()) {
+            return $this->unknownToken();
+        }
+
+        return $verifyMac->handle($request, fn () => $this->statusPayload($user, $user->isActive()));
+    }
+
+    // ----------------------------------------------------------------
     //  Helpers
     // ----------------------------------------------------------------
 
-    private function inactiveMessage(string $status): string
+    private function unknownToken(): JsonResponse
     {
-        return match ($status) {
-            'pending'     => 'Your account is awaiting admin approval.',
-            'disabled'    => 'Your account has been temporarily disabled. Please contact support.',
-            'deactivated',
-            'rejected'    => 'Your account has been deactivated. Please contact support.',
-            default       => 'Your account is not active.',
-        };
+        return response()->json([
+            'message' => 'Unauthenticated.',
+            'code'    => 'token_invalid',
+        ], 401);
+    }
+
+    private function statusPayload(User $user, bool $sessionValid): JsonResponse
+    {
+        $reason = $user->inactiveReason()
+            ?? ($sessionValid ? null : ['code' => 'session_revoked', 'message' => 'Your session has ended. Please sign in again.']);
+
+        return response()->json([
+            'active'         => $user->isActive(),
+            'logout'         => $reason !== null,
+            'status'         => $user->status,
+            'code'           => $reason['code'] ?? null,
+            'message'        => $reason['message'] ?? 'Your account is active.',
+            'check_again_in' => self::STATUS_INTERVAL,
+        ]);
     }
 }

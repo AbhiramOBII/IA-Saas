@@ -100,7 +100,7 @@ footer{color:var(--muted);font-size:14px}
   <div class="hgrid">
    <div>
     <h1>Intelligent Accelerators API</h1>
-    <p>How the desktop app registers users, signs in, resets passwords and reports accelerator usage. Every request and response below matches the server code in version 1.5.0.</p>
+    <p>How the desktop app registers users, signs in, resets passwords and reports accelerator usage. Every request and response below matches the server code in version 1.6.0.</p>
    </div>
    <div class="base">
     <label for="base">Base URL for the examples</label>
@@ -169,6 +169,7 @@ footer{color:var(--muted);font-size:14px}
   <li>On 429, wait the number of seconds in the <code>Retry-After</code> header.</li>
   <li>On 401 or 403, stop pushing, keep the queue, clear the stored token and ask the user to sign in. The queue is pushed under the new token.</li>
   <li>Send <code>started_at</code> with the machine's time-zone offset. The server stores UTC and rejects times more than 10 minutes in the future.</li>
+  <li>While signed in, call <code>GET /auth/status</code> on app start and then every <code>check_again_in</code> seconds. If <code>logout</code> is <code>true</code>, show <code>message</code>, clear the token and return to sign-in. Also call it when any other endpoint returns 401, before clearing the token, to find out why. A network error, 429 or 5xx says nothing about the account: keep the user signed in and check again later.</li>
  </ol>
 </div></section>
 
@@ -192,6 +193,7 @@ footer{color:var(--muted);font-size:14px}
   <div><b>1 / min</b><span>Code resends per email, 5 an hour</span></div>
   <div><b>1 / min</b><span>Password reset codes per email, 5 an hour</span></div>
   <div><b>10 / min</b><span>Forgot and reset password calls per IP address, 30 an hour</span></div>
+  <div><b>30 / min</b><span>Background status checks per token, 300 per IP address</span></div>
   <div><b>60 / min</b><span>Authenticated calls per user</span></div>
   <div><b>100</b><span>Runs per push request</span></div>
  </div>
@@ -210,6 +212,7 @@ footer{color:var(--muted);font-size:14px}
  <div class="scroll"><table class="stack">
   <thead><tr><th>Version</th><th>Date</th><th>Changes</th></tr></thead>
   <tbody>
+   <tr><td class="f">1.6.0</td><td style="white-space:nowrap">28 Dec 2026</td><td>Background status check: <code>GET /auth/status</code> tells the app whether the account is still active and, if not, why. Its <code>logout</code> field tells the app to sign the user out. A refused login now carries a <code>code</code> and <code>status</code>. Emails of deactivated, disabled or rejected accounts can no longer register again. New error code <code>token_invalid</code>.</td></tr>
    <tr><td class="f">1.5.0</td><td style="white-space:nowrap">9 Dec 2026</td><td>Forgot password from the desktop app: <code>POST /auth/forgot-password</code> emails a 6-digit code, <code>POST /auth/reset-password</code> sets the new password, signs out every device and optionally signs this one back in. New error codes <code>reset_code_invalid</code>, <code>reset_code_expired</code>, <code>reset_code_locked</code>.</td></tr>
    <tr><td class="f">1.4.0</td><td style="white-space:nowrap">8 Dec 2026</td><td>Registration from the desktop app: <code>POST /auth/register</code>, <code>POST /auth/verify-email</code> (optionally signs in), <code>POST /auth/resend-otp</code>. New optional <code>linkedin_url</code> on registration, also returned by <code>/auth/me</code>.</td></tr>
    <tr><td class="f">1.3.0</td><td style="white-space:nowrap">6 Dec 2026</td><td>New usage endpoints: <code>POST /usage/runs</code>, <code>GET /usage/runs</code>, <code>GET /usage/summary</code>. Every authenticated call now checks the account is still active (<code>403 account_inactive</code>). Rate limits added.</td></tr>
@@ -220,12 +223,12 @@ footer{color:var(--muted);font-size:14px}
 </div></section>
 </main>
 
-<footer class="band"><div class="wrap">Intelligent Accelerators · API reference v1.5.0 · Examples use sample data.</div></footer>
+<footer class="band"><div class="wrap">Intelligent Accelerators · API reference v1.6.0 · Examples use sample data.</div></footer>
 <script type="text/plain" id="spec">
 openapi: 3.0.3
 info:
   title: Intelligent Accelerators API
-  version: 1.5.0
+  version: 1.6.0
   description: |
     API used by the Intelligent Accelerators desktop app to register, sign in,
     reset a forgotten password and report accelerator usage.
@@ -251,6 +254,7 @@ paths:
         Same rules as the web sign-up form. If the email already has an account that
         was never verified, that account is updated and a new code is sent. The code
         is valid for 10 minutes. Rate limited to 10 registrations an hour per IP.
+        An email whose account was deactivated, disabled or rejected cannot register again (403).
       security: []
       requestBody:
         required: true
@@ -263,6 +267,12 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/RegisterResponse' }
+        '403':
+          description: The email belongs to a deactivated, disabled or rejected account. `code` says which.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { message: This email belongs to a deactivated account and cannot be registered again. Please contact support., code: account_deactivated }
         '422': { $ref: '#/components/responses/ValidationError' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
   /auth/verify-email:
@@ -404,6 +414,39 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/AccountInactive' }
         '422': { $ref: '#/components/responses/MacMissing' }
+  /auth/status:
+    get:
+      tags: [Authentication]
+      summary: Check in the background whether the account is still active
+      description: |
+        Made for polling. Answers 200 for any unexpired token this server issued, even one
+        that was revoked because an admin deactivated the account, so the app learns the reason.
+        Wait `check_again_in` seconds between calls. Has its own rate limit: 30 a minute per
+        token and 300 a minute per IP address.
+      parameters: [ { $ref: '#/components/parameters/MacHeader' } ]
+      responses:
+        '200':
+          description: Current status. If `logout` is true, show `message`, clear the token and return to sign-in.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountStatus' }
+              examples:
+                active:
+                  value: { active: true, logout: false, status: approved, code: null, message: Your account is active., check_again_in: 300 }
+                deactivated:
+                  value: { active: false, logout: true, status: deactivated, code: account_deactivated, message: Your account has been deactivated. Please contact support., check_again_in: 300 }
+                signed_out:
+                  value: { active: true, logout: true, status: approved, code: session_revoked, message: Your session has ended. Please sign in again., check_again_in: 300 }
+        '401':
+          description: |
+            Token missing, malformed or expired (`code` is `token_invalid`), or a device
+            problem (`mac_mismatch` or `mac_unbound`, token revoked).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { message: Unauthenticated., code: token_invalid }
+        '422': { $ref: '#/components/responses/MacMissing' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /auth/forgot-password:
     post:
       tags: [Password reset]
@@ -579,11 +622,11 @@ components:
           schema: { $ref: '#/components/schemas/Message' }
           example: { message: Invalid email or password. }
     AccountNotActive:
-      description: Email not verified, or account pending, disabled, deactivated or rejected
+      description: Email not verified, or account pending, disabled, deactivated or rejected. `code` says which.
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/Message' }
-          example: { message: Your account has been temporarily disabled. Please contact support. }
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { message: Your account has been deactivated. Please contact support., code: account_deactivated, status: deactivated }
     Unauthenticated:
       description: |
         Missing, invalid or revoked token (`{"message":"Unauthenticated."}`), or a device
@@ -631,7 +674,21 @@ components:
         message: { type: string }
         code:
           type: string
-          enum: [mac_missing, mac_mismatch, mac_unbound, account_inactive, otp_invalid, otp_expired, otp_locked]
+          enum: [token_invalid, mac_missing, mac_mismatch, mac_unbound, account_inactive, account_deactivated, account_disabled, account_rejected, account_pending, email_unverified, otp_invalid, otp_expired, otp_locked]
+    AccountStatus:
+      type: object
+      required: [active, logout, status, code, message, check_again_in]
+      properties:
+        active: { type: boolean, description: The account is approved and its email is verified. }
+        logout: { type: boolean, description: The app must sign the user out now. True whenever the account is not active or the token was revoked. }
+        status: { type: string, enum: [pending, approved, rejected, disabled, deactivated] }
+        code:
+          type: string
+          nullable: true
+          description: Null when all is well, otherwise the reason.
+          enum: [null, account_pending, account_rejected, account_disabled, account_deactivated, email_unverified, session_revoked]
+        message: { type: string, description: Text that can be shown to the user. }
+        check_again_in: { type: integer, description: Seconds to wait before the next check., example: 300 }
     ValidationError:
       type: object
       properties:
@@ -882,11 +939,11 @@ const F=(n,t,r,d)=>({n,t,r,d});
 const regBody={name:'Jane Smith',organization:'Emergent Consulting Inc.',designation:'Data Analyst',email:'jane@example.com',password:'Secret123',password_confirmation:'Secret123',linkedin_url:'https://www.linkedin.com/in/jane-smith',terms_accepted:true};
 const pub=(p,body)=>`curl -X POST "{BASE}${p}" \\\n  -H "Accept: application/json" \\\n  -H "Content-Type: application/json" \\\n  -d '${J(body)}'`;
 const REG=[
- {m:'POST',p:'/auth/register',open:true,d:'Creates the account with status <code>pending</code> and emails a 6-digit code. If the email belongs to an account that was never verified, that account is updated instead and a new code is sent.',
+ {m:'POST',p:'/auth/register',open:true,d:'Creates the account with status <code>pending</code> and emails a 6-digit code. If the email belongs to an account that was never verified, that account is updated instead and a new code is sent. An email whose account was deactivated, disabled or rejected cannot register again: the call returns 403.',
   fields:[F('name','string',1,'Full name, max 100.'),F('organization','string',1,'Organisation name, max 150.'),F('designation','string',1,'Job title, max 100.'),F('email','string',1,'Must not belong to a verified account.'),F('password','string',1,'At least 8 characters with upper and lower case letters and a number.'),F('password_confirmation','string',1,'Same as <code>password</code>.'),F('linkedin_url','string',0,'LinkedIn profile URL: <code>linkedin.com/in/…</code>, <code>/pub/…</code> or <code>/company/…</code>. <code>https://</code> is added if missing.'),F('terms_accepted','boolean',1,'Must be <code>true</code>: the user accepted the Terms of Use.')],
   req:pub('/auth/register',regBody),
   res:[['201 Created',{message:'Account created. Enter the 6-digit code sent to your email.',email:'jane@example.com',status:'pending_verification',code_sent:true,code_expires_in:600},1],['422',{message:'Validation failed.',errors:{email:['The email has already been taken.'],linkedin_url:['Enter a LinkedIn profile URL, like https://www.linkedin.com/in/your-name.']}}]],
-  codes:['429 rate limit']},
+  codes:['403 account_deactivated','403 account_disabled','403 account_rejected','429 rate limit']},
  {m:'POST',p:'/auth/verify-email',open:true,d:'Checks the code. On success the account is approved and the welcome email goes out. With <code>mac_address</code>, the response also includes a device-bound token, the same as <code>/auth/login</code>.',
   fields:[F('email','string',1,'The email used to register.'),F('otp','string',1,'The 6-digit code from the email.'),F('mac_address','string',0,'This machine\u2019s MAC address. Include it to sign the user in straight away.')],
   req:pub('/auth/verify-email',{email:'jane@example.com',otp:'482913',mac_address:MAC}),
@@ -913,13 +970,15 @@ const PW=[
 const EP={auth:[
  {m:'POST',p:'/auth/login',open:true,d:'Checks the credentials and returns a token bound to this machine. The email must be verified and the account approved.',
   fields:[F('email','string',1,'Registered email address.'),F('password','string',1,'Account password.'),F('mac_address','string',1,'MAC address of this machine: <code>AA:BB:CC:DD:EE:FF</code>, <code>AA-BB-CC-DD-EE-FF</code> or <code>AABBCCDDEEFF</code>. Send the same value as <code>X-Mac-Address</code> on every later call.')],
-  req:loginCurl,res:[['200 OK',tokenRes,1],['401',{message:'Invalid email or password.'}],['403',{message:'Your account is awaiting admin approval.'}]],codes:['422 validation','429 rate limit']},
+  req:loginCurl,res:[['200 OK',tokenRes,1],['401',{message:'Invalid email or password.'}],['403',{message:'Your account has been deactivated. Please contact support.',code:'account_deactivated',status:'deactivated'}]],codes:['403 account_disabled','403 account_rejected','403 account_pending','403 email_unverified','422 validation','429 rate limit']},
  {m:'POST',p:'/auth/refresh',d:'Issues a new token for the same machine and revokes the current one. Use it if you want to rotate tokens; it is not required, since tokens last a year.',
   req:curl('POST','/auth/refresh'),res:[['200 OK',tokenRes,1]],codes:['401','403 account_inactive','422 mac_missing','429']},
  {m:'POST',p:'/auth/logout',d:'Revokes the current token and its device binding. Call it when the user signs out.',
   req:curl('POST','/auth/logout'),res:[['200 OK',{message:'Logged out successfully.'},1]],codes:['401','403 account_inactive','422 mac_missing']},
  {m:'GET',p:'/auth/me',d:'Returns the signed-in user’s profile. Useful on app start to check that the stored token still works.',
-  req:curl('GET','/auth/me'),res:[['200 OK',{id:5,name:'Jane Smith',email:'jane@example.com',organization:'Emergent Consulting Inc.',designation:'Data Analyst',linkedin_url:'https://www.linkedin.com/in/jane-smith',status:'approved'},1]],codes:['401','403 account_inactive','422 mac_missing']}
+  req:curl('GET','/auth/me'),res:[['200 OK',{id:5,name:'Jane Smith',email:'jane@example.com',organization:'Emergent Consulting Inc.',designation:'Data Analyst',linkedin_url:'https://www.linkedin.com/in/jane-smith',status:'approved'},1]],codes:['401','403 account_inactive','422 mac_missing']},
+ {m:'GET',p:'/auth/status',d:'Made for polling in the background: is the account still active? It answers 200 even when the token was revoked because an admin deactivated the account, so the app can show the reason. When <code>logout</code> is <code>true</code>, show <code>message</code> and sign the user out. Otherwise wait <code>check_again_in</code> seconds before the next call.',
+  req:curl('GET','/auth/status'),res:[['200 OK (active)',{active:true,logout:false,status:'approved',code:null,message:'Your account is active.',check_again_in:300},1],['200 OK (deactivated)',{active:false,logout:true,status:'deactivated',code:'account_deactivated',message:'Your account has been deactivated. Please contact support.',check_again_in:300}],['200 OK (signed out)',{active:true,logout:true,status:'approved',code:'session_revoked',message:'Your session has ended. Please sign in again.',check_again_in:300}],['401',{message:'Unauthenticated.',code:'token_invalid'}]],codes:['200 account_disabled','200 account_pending','200 account_rejected','200 email_unverified','401 mac_mismatch','401 mac_unbound','422 mac_missing','429 rate limit']}
 ],usage:[
  {m:'POST',p:'/usage/runs',d:'Reports finished runs. Send 1 to 100 per request. Runs already received (same <code>run_id</code> for this user) are skipped and listed under <code>duplicates</code>. If any run is invalid, the whole request is rejected with 422 and nothing is saved.',
   fields:[F('runs','array',1,'1 to 100 runs.'),F('runs[].run_id','string',1,'Unique id generated by the app, max 64 characters. Use a UUID.'),F('runs[].accelerator.key','string',1,'Stable id: lowercase letters, digits, <code>.</code> <code>_</code> <code>-</code>, max 64.'),F('runs[].accelerator.name','string',1,'Display name. The latest value sent is kept.'),F('runs[].accelerator.category','string',0,'For example <code>Analytics</code>.'),F('runs[].accelerator.version','string',0,'Accelerator version used.'),F('runs[].status','string',1,'<code>completed</code>, <code>failed</code> or <code>cancelled</code>. Only send finished runs.'),F('runs[].started_at','date-time',1,'ISO 8601 with offset. No more than 10 minutes in the future.'),F('runs[].bytes_processed','integer',1,'Total size of the input file(s) in bytes.'),F('runs[].files_count','integer',0,'Files processed. Default 1.'),F('runs[].duration_ms','integer',0,'Run time in milliseconds.'),F('runs[].input_file_name','string',0,'File name only, no path. Max 255.'),F('runs[].output_file_name','string',0,'File name only, no path. Max 255.'),F('runs[].app_version','string',0,'Desktop app version.')],
@@ -950,7 +1009,7 @@ document.getElementById('ep-pw').innerHTML=PW.map(card).join('');
 document.getElementById('ep-usage').innerHTML=EP.usage.map(card).join('');
 document.getElementById('qs1').innerHTML='<p><b>1. Sign in</b></p>'+box('Request',loginCurl);
 document.getElementById('qs2').innerHTML='<p><b>2. Report a finished run</b></p>'+box('Request',curl('POST','/usage/runs',{runs:[run1]}));
-const ERR=[['401','none','Token missing, invalid, expired or revoked (<code>Unauthenticated.</code>), or wrong password at login.','Clear the token and ask the user to sign in.'],['401','mac_mismatch','The MAC differs from the one bound at login. The token has been revoked.','Sign in again from this machine.'],['401','mac_unbound','The token has no device binding. It has been revoked.','Sign in again.'],['403','none','At login: email not verified, or account pending, disabled, deactivated or rejected. The message says which.','Show the message. Do not retry.'],['403','account_inactive','The account was disabled or deactivated after sign-in. The token has been revoked.','Show the message and sign the user out.'],['422','otp_invalid','Wrong verification code, or no account is waiting for verification with that email.','Let the user re-type the code.'],['422','otp_expired','The code is older than 10 minutes.','Call resend-otp and ask for the new code.'],['429','otp_locked','5 wrong codes: the code was burned.','Call resend-otp, then verify with the new code.'],['422','reset_code_invalid','Wrong reset code, or no reset was requested for that email.','Let the user re-type the code.'],['422','reset_code_expired','The reset code is older than 15 minutes.','Call forgot-password and ask for the new code.'],['429','reset_code_locked','5 wrong reset codes: the code was burned.','Call forgot-password, then reset with the new code.'],['422','mac_missing','The <code>X-Mac-Address</code> header was not sent.','Fix the client: send the header on every call.'],['422','none','Validation failed. <code>errors</code> maps each field to its messages.','Fix the reported fields. For usage pushes, nothing was saved.'],['429','none','Rate limit hit.','Wait for <code>Retry-After</code> seconds.'],['5xx','none','Server error.','Keep queued runs and retry later.']];
+const ERR=[['401','token_invalid','<code>/auth/status</code> only: the token is missing, malformed or expired.','Clear the token and ask the user to sign in.'],['401','none','Token missing, invalid, expired or revoked (<code>Unauthenticated.</code>), or wrong password at login.','Clear the token and ask the user to sign in.'],['401','mac_mismatch','The MAC differs from the one bound at login. The token has been revoked.','Sign in again from this machine.'],['401','mac_unbound','The token has no device binding. It has been revoked.','Sign in again.'],['403','account_deactivated, account_disabled, account_rejected','At login or registration: an admin has blocked this account.','Show the message. Do not retry.'],['403','account_pending, email_unverified','At login: the account is not approved, or its email is not verified, yet.','Show the message. For email_unverified, offer the code screen.'],['403','account_inactive','The account was disabled or deactivated after sign-in. The token has been revoked.','Show the message and sign the user out.'],['422','otp_invalid','Wrong verification code, or no account is waiting for verification with that email.','Let the user re-type the code.'],['422','otp_expired','The code is older than 10 minutes.','Call resend-otp and ask for the new code.'],['429','otp_locked','5 wrong codes: the code was burned.','Call resend-otp, then verify with the new code.'],['422','reset_code_invalid','Wrong reset code, or no reset was requested for that email.','Let the user re-type the code.'],['422','reset_code_expired','The reset code is older than 15 minutes.','Call forgot-password and ask for the new code.'],['429','reset_code_locked','5 wrong reset codes: the code was burned.','Call forgot-password, then reset with the new code.'],['422','mac_missing','The <code>X-Mac-Address</code> header was not sent.','Fix the client: send the header on every call.'],['422','none','Validation failed. <code>errors</code> maps each field to its messages.','Fix the reported fields. For usage pushes, nothing was saved.'],['429','none','Rate limit hit.','Wait for <code>Retry-After</code> seconds.'],['5xx','none','Server error.','Keep queued runs and retry later.']];
 document.getElementById('err-rows').innerHTML=ERR.map(r=>`<tr><td class="f">${r[0]}</td><td class="t">${r[1]==='none'?'—':r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('');
 document.getElementById('spec-pre').textContent=document.getElementById('spec').textContent.trim();
 const base=document.getElementById('base');

@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Route;
 |  POST   /api/auth/refresh   - Rotate the current token       [auth:api]
 |  POST   /api/auth/logout    - Revoke the current token        [auth:api]
 |  GET    /api/auth/me        - Return authenticated user info  [auth:api]
+|  GET    /api/auth/status    - Background check: is the account still active? (own throttle)
 |
 */
 
@@ -50,6 +51,13 @@ Route::prefix('auth')->name('api.auth.')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])
         ->middleware('throttle:api-login')
         ->name('login');
+
+    // Background status check. It reads the bearer token itself instead of using
+    // auth:api, because disabling an account revokes its tokens and the app would
+    // otherwise only see a 401 without the reason.
+    Route::get('/status', [AuthController::class, 'status'])
+        ->middleware('throttle:api-status')
+        ->name('status');
 
     // Protected endpoints - require valid Passport token, matching MAC address
     // and an account that is still active

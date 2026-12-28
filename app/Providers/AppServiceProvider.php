@@ -53,6 +53,16 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        // Background status checks: 30 a minute per token, 300 a minute per IP
+        // (an office shares one IP). Separate from the 'api' limit below, so
+        // polling never uses up the allowance for real calls.
+        RateLimiter::for('api-status', function (Request $request) {
+            return [
+                Limit::perMinute(30)->by('api-status:'.hash('sha256', (string) $request->bearerToken()).'|'.$request->ip()),
+                Limit::perMinute(300)->by('api-status-ip:'.$request->ip()),
+            ];
+        });
+
         // Authenticated API calls: 60 a minute per user.
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());

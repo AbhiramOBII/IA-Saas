@@ -44,6 +44,31 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(AcceleratorRun::class);
     }
 
+    /** Statuses set by an admin that shut the account out: no sign-in, no re-registration. */
+    public const BLOCKED_STATUSES = ['disabled', 'deactivated', 'rejected'];
+
+    public function isBlocked(): bool
+    {
+        return in_array($this->status, self::BLOCKED_STATUSES, true);
+    }
+
+    /**
+     * Why this account may not use the desktop app, or null if it may.
+     *
+     * @return array{code: string, message: string}|null
+     */
+    public function inactiveReason(): ?array
+    {
+        return match (true) {
+            $this->isActive()               => null,
+            $this->status === 'disabled'    => ['code' => 'account_disabled', 'message' => 'Your account has been temporarily disabled. Please contact support.'],
+            $this->status === 'deactivated' => ['code' => 'account_deactivated', 'message' => 'Your account has been deactivated. Please contact support.'],
+            $this->status === 'rejected'    => ['code' => 'account_rejected', 'message' => 'Your account has been deactivated. Please contact support.'],
+            ! $this->email_verified_at      => ['code' => 'email_unverified', 'message' => 'Please verify your email address before signing in.'],
+            default                         => ['code' => 'account_pending', 'message' => 'Your account is awaiting admin approval.'],
+        };
+    }
+
     /** Only approved, email-verified users may use the desktop app. */
     public function isActive(): bool
     {
