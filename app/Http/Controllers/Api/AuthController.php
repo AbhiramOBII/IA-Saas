@@ -50,17 +50,17 @@ class AuthController extends Controller
             return response()->json(['message' => 'Invalid email or password.'], 401);
         }
 
-        // 2. Email must be verified
-        if (! $user->email_verified_at) {
-            return response()->json(['message' => 'Please verify your email address before signing in.'], 403);
+        // 2. Account must be active: not deactivated, disabled or pending, and
+        //    with a verified email. `code` tells the app which one it is.
+        if ($reason = $user->inactiveReason()) {
+            return response()->json([
+                'message' => $reason['message'],
+                'code'    => $reason['code'],
+                'status'  => $user->status,
+            ], 403);
         }
 
-        // 3. Account must be active
-        if ($user->status !== 'approved') {
-            return response()->json(['message' => $this->inactiveMessage($user->status)], 403);
-        }
-
-        // 4. Issue a token directly (no OAuth round-trip) and bind it to the device
+        // 3. Issue a token directly (no OAuth round-trip) and bind it to the device
         return $this->issueToken($user, $request->mac_address);
     }
 
@@ -165,33 +165,16 @@ class AuthController extends Controller
 
     private function statusPayload(User $user, bool $sessionValid): JsonResponse
     {
-        $active = $user->isActive();
-
-        [$code, $message] = match (true) {
-            $active && $sessionValid       => [null, 'Your account is active.'],
-            $active                        => ['session_revoked', 'Your session has ended. Please sign in again.'],
-            $user->status === 'approved'   => ['email_unverified', 'Please verify your email address before signing in.'],
-            default                        => ['account_'.$user->status, $this->inactiveMessage($user->status)],
-        };
+        $reason = $user->inactiveReason()
+            ?? ($sessionValid ? null : ['code' => 'session_revoked', 'message' => 'Your session has ended. Please sign in again.']);
 
         return response()->json([
-            'active'         => $active,
-            'session_valid'  => $sessionValid,
+            'active'         => $user->isActive(),
+            'logout'         => $reason !== null,
             'status'         => $user->status,
-            'code'           => $code,
-            'message'        => $message,
+            'code'           => $reason['code'] ?? null,
+            'message'        => $reason['message'] ?? 'Your account is active.',
             'check_again_in' => self::STATUS_INTERVAL,
         ]);
-    }
-
-    private function inactiveMessage(string $status): string
-    {
-        return match ($status) {
-            'pending'     => 'Your account is awaiting admin approval.',
-            'disabled'    => 'Your account has been temporarily disabled. Please contact support.',
-            'deactivated',
-            'rejected'    => 'Your account has been deactivated. Please contact support.',
-            default       => 'Your account is not active.',
-        };
     }
 }

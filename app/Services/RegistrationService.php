@@ -87,7 +87,31 @@ class RegistrationService
         return User::where('email', $email)
             ->where('is_admin', false)
             ->whereNull('email_verified_at')
+            // A blocked account must not come back by registering or verifying again.
+            ->whereNotIn('status', User::BLOCKED_STATUSES)
             ->first();
+    }
+
+    /**
+     * The reason this email may not register, when it belongs to an account
+     * an admin has deactivated, disabled or rejected.
+     *
+     * @return array{code: string, message: string}|null
+     */
+    public function blockedReason(string $email): ?array
+    {
+        $user = User::where('email', trim($email))->where('is_admin', false)->first();
+
+        if (! $user?->isBlocked()) {
+            return null;
+        }
+
+        $state = $user->status === 'disabled' ? 'disabled' : 'deactivated';
+
+        return [
+            'code'    => $user->inactiveReason()['code'],
+            'message' => "This email belongs to a {$state} account and cannot be registered again. Please contact support.",
+        ];
     }
 
     /**

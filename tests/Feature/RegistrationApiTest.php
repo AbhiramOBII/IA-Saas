@@ -235,4 +235,47 @@ class RegistrationApiTest extends TestCase
 
         $this->assertSame('https://www.linkedin.com/in/someone/', $user->fresh()->linkedin_url);
     }
+
+    // ── blocked accounts ──────────────────────────────────────────
+
+    /** @test */
+    public function blocked_account_cannot_register_again(): void
+    {
+        foreach (['deactivated', 'disabled', 'rejected'] as $status) {
+            foreach ([now(), null] as $verified) {
+                $user = User::factory()->create(['name' => 'Original', 'status' => $status, 'email_verified_at' => $verified]);
+
+                $this->postJson('/api/auth/register', $this->payload(['email' => $user->email]))
+                    ->assertStatus(403)
+                    ->assertJsonPath('code', 'account_'.$status)
+                    ->assertJsonStructure(['message', 'errors' => ['email']]);
+
+                Livewire::test(Register::class)
+                    ->set('email', $user->email)
+                    ->call('register')
+                    ->assertHasErrors('email')
+                    ->assertSee('cannot be registered again');
+
+                $user->refresh();
+                $this->assertSame([$status, 'Original'], [$user->status, $user->name]);
+            }
+        }
+
+        Mail::assertNothingSent();
+    }
+
+    /** @test */
+    public function account_deactivated_before_verifying_cannot_use_its_code(): void
+    {
+        $this->postJson('/api/auth/register', $this->payload())->assertStatus(201);
+        $code = $this->code();
+        User::first()->update(['status' => 'deactivated']);
+
+        $this->postJson('/api/auth/verify-email', ['email' => 'jane@example.com', 'otp' => $code, 'mac_address' => self::MAC])
+            ->assertStatus(422)->assertJsonPath('code', 'otp_invalid');
+        $this->postJson('/api/auth/resend-otp', ['email' => 'jane@example.com'])->assertOk();
+
+        $this->assertSame('deactivated', User::first()->status);
+        Mail::assertSentCount(1); // only the original code
+    }
 }

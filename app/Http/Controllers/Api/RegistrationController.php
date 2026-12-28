@@ -29,6 +29,15 @@ class RegistrationController extends Controller
     // ----------------------------------------------------------------
     public function register(Request $request): JsonResponse
     {
+        if (is_string($request->input('email'))
+            && $reason = $this->registration->blockedReason($request->input('email'))) {
+            return response()->json([
+                'message' => $reason['message'],
+                'code'    => $reason['code'],
+                'errors'  => ['email' => [$reason['message']]],
+            ], 403);
+        }
+
         $input = $request->all();
         $input['linkedin_url'] = Reg::normaliseLinkedin($request->input('linkedin_url'));
 

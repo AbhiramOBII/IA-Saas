@@ -27,6 +27,7 @@ paths:
         Same rules as the web sign-up form. If the email already has an account that
         was never verified, that account is updated and a new code is sent. The code
         is valid for 10 minutes. Rate limited to 10 registrations an hour per IP.
+        An email whose account was deactivated, disabled or rejected cannot register again (403).
       security: []
       requestBody:
         required: true
@@ -39,6 +40,12 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/RegisterResponse' }
+        '403':
+          description: The email belongs to a deactivated, disabled or rejected account. `code` says which.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { message: This email belongs to a deactivated account and cannot be registered again. Please contact support., code: account_deactivated }
         '422': { $ref: '#/components/responses/ValidationError' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
   /auth/verify-email:
@@ -186,23 +193,23 @@ paths:
       summary: Check in the background whether the account is still active
       description: |
         Made for polling. Answers 200 for any unexpired token this server issued, even one
-        that was revoked because an admin disabled the account, so the app learns the reason.
+        that was revoked because an admin deactivated the account, so the app learns the reason.
         Wait `check_again_in` seconds between calls. Has its own rate limit: 30 a minute per
         token and 300 a minute per IP address.
       parameters: [ { $ref: '#/components/parameters/MacHeader' } ]
       responses:
         '200':
-          description: Current status. Keep running only if `active` and `session_valid` are both true.
+          description: Current status. If `logout` is true, show `message`, clear the token and return to sign-in.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AccountStatus' }
               examples:
                 active:
-                  value: { active: true, session_valid: true, status: approved, code: null, message: Your account is active., check_again_in: 300 }
-                disabled:
-                  value: { active: false, session_valid: false, status: disabled, code: account_disabled, message: Your account has been temporarily disabled. Please contact support., check_again_in: 300 }
+                  value: { active: true, logout: false, status: approved, code: null, message: Your account is active., check_again_in: 300 }
+                deactivated:
+                  value: { active: false, logout: true, status: deactivated, code: account_deactivated, message: Your account has been deactivated. Please contact support., check_again_in: 300 }
                 signed_out:
-                  value: { active: true, session_valid: false, status: approved, code: session_revoked, message: Your session has ended. Please sign in again., check_again_in: 300 }
+                  value: { active: true, logout: true, status: approved, code: session_revoked, message: Your session has ended. Please sign in again., check_again_in: 300 }
         '401':
           description: |
             Token missing, malformed or expired (`code` is `token_invalid`), or a device
@@ -388,11 +395,11 @@ components:
           schema: { $ref: '#/components/schemas/Message' }
           example: { message: Invalid email or password. }
     AccountNotActive:
-      description: Email not verified, or account pending, disabled, deactivated or rejected
+      description: Email not verified, or account pending, disabled, deactivated or rejected. `code` says which.
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/Message' }
-          example: { message: Your account has been temporarily disabled. Please contact support. }
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { message: Your account has been deactivated. Please contact support., code: account_deactivated, status: deactivated }
     Unauthenticated:
       description: |
         Missing, invalid or revoked token (`{"message":"Unauthenticated."}`), or a device
@@ -440,13 +447,13 @@ components:
         message: { type: string }
         code:
           type: string
-          enum: [token_invalid, mac_missing, mac_mismatch, mac_unbound, account_inactive, otp_invalid, otp_expired, otp_locked]
+          enum: [token_invalid, mac_missing, mac_mismatch, mac_unbound, account_inactive, account_deactivated, account_disabled, account_rejected, account_pending, email_unverified, otp_invalid, otp_expired, otp_locked]
     AccountStatus:
       type: object
-      required: [active, session_valid, status, code, message, check_again_in]
+      required: [active, logout, status, code, message, check_again_in]
       properties:
         active: { type: boolean, description: The account is approved and its email is verified. }
-        session_valid: { type: boolean, description: This token can still be used for other calls. }
+        logout: { type: boolean, description: The app must sign the user out now. True whenever the account is not active or the token was revoked. }
         status: { type: string, enum: [pending, approved, rejected, disabled, deactivated] }
         code:
           type: string

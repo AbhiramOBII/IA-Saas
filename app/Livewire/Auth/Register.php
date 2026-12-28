@@ -42,6 +42,11 @@ class Register extends Component
             ]);
         }
 
+        if ($reason = $registration->blockedReason($this->email)) {
+            RateLimiter::hit($key, 3600);
+            throw ValidationException::withMessages(['email' => $reason['message']]);
+        }
+
         $this->linkedin_url = (string) RegistrationService::normaliseLinkedin($this->linkedin_url);
 
         $data = $this->validate();

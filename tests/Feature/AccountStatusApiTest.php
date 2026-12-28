@@ -60,7 +60,7 @@ class AccountStatusApiTest extends TestCase
             ->assertOk()
             ->assertExactJson([
                 'active'         => true,
-                'session_valid'  => true,
+                'logout'         => false,
                 'status'         => 'approved',
                 'code'           => null,
                 'message'        => 'Your account is active.',
@@ -84,7 +84,7 @@ class AccountStatusApiTest extends TestCase
                     ->assertOk()
                     ->assertJson([
                         'active'        => false,
-                        'session_valid' => false,
+                        'logout'        => true,
                         'status'        => $status,
                         'code'          => 'account_'.$status,
                     ]);
@@ -100,7 +100,7 @@ class AccountStatusApiTest extends TestCase
         $user->update(['status' => 'disabled']);
 
         $this->check($jwt)->assertOk()
-            ->assertJson(['active' => false, 'session_valid' => false, 'code' => 'account_disabled']);
+            ->assertJson(['active' => false, 'logout'        => true, 'code' => 'account_disabled']);
     }
 
     /** @test */
@@ -111,7 +111,7 @@ class AccountStatusApiTest extends TestCase
         $user->revokeAllTokens();
 
         $this->check($jwt)->assertOk()
-            ->assertJson(['active' => true, 'session_valid' => false, 'code' => 'session_revoked']);
+            ->assertJson(['active' => true, 'logout'        => true, 'code' => 'session_revoked']);
     }
 
     /** @test */
@@ -174,5 +174,34 @@ class AccountStatusApiTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->getJson('/api/auth/me', ['Authorization' => 'Bearer '.$jwt, 'X-Mac-Address' => self::MAC])
             ->assertOk();
+    }
+
+    /** @test */
+    public function login_is_refused_with_a_code_for_every_inactive_state(): void
+    {
+        $cases = [
+            ['deactivated', now(), 'account_deactivated'],
+            ['deactivated', null, 'account_deactivated'],
+            ['disabled', now(), 'account_disabled'],
+            ['rejected', now(), 'account_rejected'],
+            ['pending', now(), 'account_pending'],
+            ['approved', null, 'email_unverified'],
+        ];
+
+        foreach ($cases as $i => [$status, $verified, $code]) {
+            $user = $this->user(['status' => $status, 'email_verified_at' => $verified, 'password' => bcrypt('Secret123')]);
+
+            $this->withServerVariables(['REMOTE_ADDR' => "10.0.0.$i"])
+                ->postJson('/api/auth/login', ['email' => $user->email, 'password' => 'Secret123', 'mac_address' => self::MAC])
+                ->assertStatus(403)
+                ->assertJson(['code' => $code, 'status' => $status])
+                ->assertJsonMissingPath('access_token');
+
+            // The state is only revealed to someone who knows the password
+            $this->postJson('/api/auth/login', ['email' => $user->email, 'password' => 'wrong', 'mac_address' => self::MAC])
+                ->assertStatus(401)->assertJsonMissingPath('code');
+        }
+
+        $this->assertSame(0, TokenMacBinding::count());
     }
 }
