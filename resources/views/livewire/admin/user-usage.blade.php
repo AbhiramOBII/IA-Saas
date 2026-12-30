@@ -5,9 +5,8 @@
         $s = intdiv($ms, 1000);
         return $s >= 3600 ? sprintf('%dh %02dm', intdiv($s, 3600), intdiv($s % 3600, 60)) : sprintf('%dm %02ds', intdiv($s, 60), $s % 60);
     };
-    $badge = match($user->status) {
+    $badge = match($user->statusLabel()) {
         'approved'    => 'bg-ia-success/10 text-ia-success',
-        'disabled'    => 'bg-ia-warning/10 text-ia-warning',
         'deactivated', 'rejected' => 'bg-ia-error/10 text-ia-error',
         default       => 'bg-slate-100 text-slate-500',
     };
@@ -31,7 +30,7 @@
             <div class="min-w-0">
                 <div class="flex items-center gap-2 flex-wrap">
                     <p class="font-semibold text-ia-text">{{ $user->name }}</p>
-                    <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize {{ $badge }}">{{ $user->status }}</span>
+                    <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize {{ $badge }}">{{ $user->statusLabel() }}</span>
                 </div>
                 <p class="text-sm text-slate-400 truncate">
                     {{ $user->email }}@if($user->organization) · {{ $user->organization }}@endif @if($user->designation) · {{ $user->designation }}@endif

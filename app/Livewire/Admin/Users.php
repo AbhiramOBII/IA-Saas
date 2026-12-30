@@ -18,10 +18,18 @@ class Users extends Component
     public string $search    = '';
 
     #[Url]
-    public string $filter    = 'all'; // all | pending | approved | disabled | deactivated | rejected
+    public string $filter    = 'all'; // all | pending | approved | deactivated | rejected
 
     public ?string $flash    = null;
     public string $flashType = 'success'; // success | error
+
+    public function mount(): void
+    {
+        // Old links to the removed "Disabled" filter.
+        if ($this->filter === 'disabled') {
+            $this->filter = 'deactivated';
+        }
+    }
 
     // ──────────────────────────────────────────────────────────────
     //  Query
@@ -38,7 +46,11 @@ class Users extends Component
                 )
             )
             ->when($this->filter !== 'all', fn ($q) =>
-                $q->where('status', $this->filter)
+                // Accounts disabled before Disable and Deactivate were merged
+                // keep that status in the database but count as deactivated.
+                $this->filter === 'deactivated'
+                    ? $q->whereIn('status', ['deactivated', 'disabled'])
+                    : $q->where('status', $this->filter)
             )
             ->latest()
             ->paginate(15);
@@ -66,19 +78,11 @@ class Users extends Component
         }
     }
 
-    public function disable(int $userId): void
-    {
-        $user = User::whereNot('is_admin', true)->findOrFail($userId);
-        $user->update(['status' => 'disabled']);
-        $user->revokeAllTokens();
-        $this->setFlash("{$user->name} has been disabled.", 'error');
-    }
-
     public function enable(int $userId): void
     {
         $user = User::whereNot('is_admin', true)->findOrFail($userId);
         $user->update(['status' => 'approved']);
-        $this->setFlash("✓ {$user->name} has been re-enabled.");
+        $this->setFlash("✓ {$user->name} has been re-activated.");
     }
 
     public function deactivate(int $userId): void
