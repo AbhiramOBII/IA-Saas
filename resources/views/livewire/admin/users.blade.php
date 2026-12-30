@@ -42,7 +42,7 @@
         </div>
 
         <div class="flex rounded-lg border border-slate-200 bg-white overflow-hidden text-sm shrink-0">
-            @foreach(['all' => 'All', 'pending' => 'Pending', 'approved' => 'Approved', 'disabled' => 'Disabled', 'deactivated' => 'Deactivated', 'rejected' => 'Rejected'] as $val => $label)
+            @foreach(['all' => 'All', 'pending' => 'Pending', 'approved' => 'Approved', 'deactivated' => 'Deactivated', 'rejected' => 'Rejected'] as $val => $label)
                 <button wire:click="$set('filter', '{{ $val }}')"
                         class="px-4 py-2 font-medium transition border-r last:border-r-0 border-slate-200
                                {{ $filter === $val ? 'bg-ia-primary text-white' : 'text-slate-500 hover:bg-slate-50' }}">
@@ -97,16 +97,15 @@
                         {{-- Status badge --}}
                         <td class="px-5 py-3.5">
                             @php
-                                $badge = match($user->status) {
+                                $badge = match($user->statusLabel()) {
                                     'approved'    => 'bg-ia-success/10 text-ia-success',
-                                    'disabled'    => 'bg-ia-warning/10 text-ia-warning',
                                     'deactivated' => 'bg-ia-error/10 text-ia-error',
                                     'rejected'    => 'bg-ia-error/10 text-ia-error',
                                     default       => 'bg-slate-100 text-slate-500',
                                 };
                             @endphp
                             <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize {{ $badge }}">
-                                {{ $user->status }}
+                                {{ $user->statusLabel() }}
                             </span>
                         </td>
 
@@ -147,28 +146,8 @@
                                     </button>
                                 @endif
 
-                                {{-- Disable / Enable toggle --}}
-                                @if($user->status === 'approved')
-                                    <button wire:click="disable({{ $user->id }})"
-                                            wire:confirm="Disable {{ $user->name }}? They will not be able to sign in."
-                                            title="Disable account"
-                                            class="p-1.5 rounded-lg text-slate-400 hover:text-ia-warning hover:bg-ia-warning/10 transition">
-                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-                                            <path stroke-linecap="round" stroke-linejoin="round"
-                                                  d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/>
-                                        </svg>
-                                    </button>
-                                @elseif($user->status === 'disabled')
-                                    <button wire:click="enable({{ $user->id }})"
-                                            wire:confirm="Re-enable {{ $user->name }}?"
-                                            title="Re-enable account"
-                                            class="p-1.5 rounded-lg text-slate-400 hover:text-ia-success hover:bg-ia-success/10 transition">
-                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-                                            <path stroke-linecap="round" stroke-linejoin="round"
-                                                  d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                                        </svg>
-                                    </button>
-                                @elseif(in_array($user->status, ['deactivated', 'rejected']))
+                                {{-- Re-activate / Deactivate toggle --}}
+                                @if($user->isBlocked())
                                     <button wire:click="enable({{ $user->id }})"
                                             wire:confirm="Re-activate {{ $user->name }} and restore access?"
                                             title="Re-activate"
@@ -178,12 +157,9 @@
                                                   d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/>
                                         </svg>
                                     </button>
-                                @endif
-
-                                {{-- Deactivate (only for non-deactivated) --}}
-                                @if(!in_array($user->status, ['deactivated', 'rejected']))
+                                @else
                                     <button wire:click="deactivate({{ $user->id }})"
-                                            wire:confirm="Permanently deactivate {{ $user->name }}'s account?"
+                                            wire:confirm="Deactivate {{ $user->name }}? They will be signed out and unable to sign in until you re-activate them."
                                             title="Deactivate account"
                                             class="p-1.5 rounded-lg text-slate-400 hover:text-ia-error hover:bg-ia-error/10 transition">
                                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">

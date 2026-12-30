@@ -3,7 +3,7 @@
 Web backend for the **Intelligent Accelerators** desktop app.
 
 - **Sign-up** (`/register`): users register, confirm their email with a 6-digit code (`/verify-email`) and are approved automatically. A welcome email carries the desktop app download link (`APP_DOWNLOAD_URL`).
-- **Admin panel** (`/admin`): dashboard, user management (approve, disable, enable, deactivate, edit). Settings is a placeholder.
+- **Admin panel** (`/admin`): dashboard, user management (approve, deactivate, re-activate, edit). Settings is a placeholder.
 - **Desktop API** (`/api/auth/*`): login, refresh, logout and `me`. Tokens are Passport personal access tokens bound to the device's MAC address. See `/api-docs`, or import `/openapi.yaml` (OpenAPI 3.0) into Postman or a client generator. Both are served from `resources/docs` with the base URL taken from `APP_URL`.
 - **Usage tracking** (`/api/usage/*`): the desktop app pushes finished accelerator runs (accelerator, status, files, bytes processed) in retry-safe batches; users can read their own summary and history. Admins see totals per accelerator and per user under **Usage Metrics**.
 
@@ -33,7 +33,7 @@ Point a virtual host at the `public/` folder (DocumentRoot `C:/xampp/htdocs/IA-A
 
 - API login is limited to 5 attempts a minute per email and IP; authenticated API calls to 60 a minute per user.
 - Admin login, registration, OTP verification (5 wrong codes burns the code) and OTP resend (60 s cooldown, 5 an hour) are rate limited.
-- Disabling or deactivating a user revokes all their tokens, and every authenticated API call re-checks that the account is still active.
+- Deactivating a user revokes all their tokens, and every authenticated API call re-checks that the account is still active.
 
 ## Tests
 

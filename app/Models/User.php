@@ -53,6 +53,16 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Status as shown in the admin panel. Admins can only deactivate now, so
+     * older accounts still stored as "disabled" read as deactivated. The API
+     * keeps reporting the stored status.
+     */
+    public function statusLabel(): string
+    {
+        return $this->status === 'disabled' ? 'deactivated' : $this->status;
+    }
+
+    /**
      * Why this account may not use the desktop app, or null if it may.
      *
      * @return array{code: string, message: string}|null
@@ -77,7 +87,7 @@ class User extends Authenticatable implements MustVerifyEmail
 
     /**
      * Revoke every API token (and its refresh token and device binding)
-     * issued to this user. Used when an admin disables or deactivates them.
+     * issued to this user. Used when an admin deactivates them.
      */
     public function revokeAllTokens(): void
     {
