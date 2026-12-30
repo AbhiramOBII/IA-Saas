@@ -21,8 +21,9 @@
             <p class="text-sm text-slate-400">{{ $user->email }}</p>
         </div>
         @php
-            $badge = match($user->statusLabel()) {
+            $badge = match($user->status) {
                 'approved'    => 'bg-ia-success/10 text-ia-success',
+                'disabled'    => 'bg-ia-warning/10 text-ia-warning',
                 'deactivated',
                 'rejected'    => 'bg-ia-error/10 text-ia-error',
                 default       => 'bg-slate-100 text-slate-500',
@@ -31,7 +32,7 @@
         <a href="{{ route('admin.users.usage', $user->id) }}" wire:navigate
            class="ml-auto text-sm text-ia-primary hover:underline whitespace-nowrap">View usage</a>
         <span class="inline-block px-3 py-1 rounded-full text-xs font-semibold capitalize {{ $badge }}">
-            {{ $user->statusLabel() }}
+            {{ $user->status }}
         </span>
     </div>
 

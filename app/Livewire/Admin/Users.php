@@ -18,18 +18,10 @@ class Users extends Component
     public string $search    = '';
 
     #[Url]
-    public string $filter    = 'all'; // all | pending | approved | deactivated | rejected
+    public string $filter    = 'all'; // all | pending | approved | disabled | deactivated | rejected
 
     public ?string $flash    = null;
     public string $flashType = 'success'; // success | error
-
-    public function mount(): void
-    {
-        // Old links to the removed "Disabled" filter.
-        if ($this->filter === 'disabled') {
-            $this->filter = 'deactivated';
-        }
-    }
 
     // ──────────────────────────────────────────────────────────────
     //  Query
@@ -46,11 +38,7 @@ class Users extends Component
                 )
             )
             ->when($this->filter !== 'all', fn ($q) =>
-                // Accounts disabled before Disable and Deactivate were merged
-                // keep that status in the database but count as deactivated.
-                $this->filter === 'deactivated'
-                    ? $q->whereIn('status', ['deactivated', 'disabled'])
-                    : $q->where('status', $this->filter)
+                $q->where('status', $this->filter)
             )
             ->latest()
             ->paginate(15);
@@ -61,7 +49,11 @@ class Users extends Component
     // ──────────────────────────────────────────────────────────────
     public function approve(int $userId): void
     {
-        $user = User::whereNot('is_admin', true)->findOrFail($userId);
+        $user = $this->userForAction($userId, ['pending']);
+        if (! $user) {
+            return;
+        }
+
         $user->update([
             'status'            => 'approved',
             'email_verified_at' => $user->email_verified_at ?? now(),
@@ -78,24 +70,65 @@ class Users extends Component
         }
     }
 
-    public function enable(int $userId): void
+    /** Temporary: an admin can re-enable the account. */
+    public function disable(int $userId): void
     {
-        $user = User::whereNot('is_admin', true)->findOrFail($userId);
-        $user->update(['status' => 'approved']);
-        $this->setFlash("✓ {$user->name} has been re-activated.");
+        $user = $this->userForAction($userId, ['approved']);
+        if (! $user) {
+            return;
+        }
+
+        $user->update(['status' => 'disabled']);
+        $user->revokeAllTokens();
+        $this->setFlash("{$user->name} has been temporarily disabled.", 'error');
     }
 
+    public function enable(int $userId): void
+    {
+        $user = $this->userForAction($userId, ['disabled', 'rejected']);
+        if (! $user) {
+            return;
+        }
+
+        $user->update(['status' => 'approved']);
+        $this->setFlash("✓ {$user->name} has been re-enabled.");
+    }
+
+    /** Permanent: no action leads out of "deactivated". The record and usage history stay. */
     public function deactivate(int $userId): void
     {
-        $user = User::whereNot('is_admin', true)->findOrFail($userId);
+        $user = $this->userForAction($userId, ['pending', 'approved', 'disabled']);
+        if (! $user) {
+            return;
+        }
+
         $user->update(['status' => 'deactivated']);
         $user->revokeAllTokens();
-        $this->setFlash("{$user->name}'s account has been deactivated.", 'error');
+        $this->setFlash("{$user->name}'s account has been permanently closed.", 'error');
     }
 
     // ──────────────────────────────────────────────────────────────
     //  Helpers
     // ──────────────────────────────────────────────────────────────
+    /**
+     * The user, if their current status allows the action. The buttons already
+     * follow these rules; this covers stale pages and hand-made requests.
+     */
+    private function userForAction(int $userId, array $allowedStatuses): ?User
+    {
+        $user = User::whereNot('is_admin', true)->findOrFail($userId);
+
+        if (in_array($user->status, $allowedStatuses, true)) {
+            return $user;
+        }
+
+        $this->setFlash($user->status === 'deactivated'
+            ? "{$user->name}'s account is permanently closed and cannot be changed."
+            : "{$user->name} is {$user->status}, so that action is not available.", 'error');
+
+        return null;
+    }
+
     private function setFlash(string $msg, string $type = 'success'): void
     {
         $this->flash     = $msg;
