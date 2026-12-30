@@ -92,7 +92,7 @@ class AccountSecurityTest extends TestCase
     }
 
     /** @test */
-    public function admin_deactivate_revokes_all_user_tokens(): void
+    public function admin_disable_revokes_all_user_tokens(): void
     {
         $user = $this->approvedUser();
         $t1   = $this->tokenFor($user);
@@ -100,43 +100,74 @@ class AccountSecurityTest extends TestCase
 
         Livewire::actingAs($this->admin())
             ->test(Users::class)
-            ->call('deactivate', $user->id);
+            ->call('disable', $user->id);
 
-        $this->assertSame('deactivated', $user->fresh()->status);
+        $this->assertSame('disabled', $user->fresh()->status);
         $this->assertTrue(Token::find($t1['id'])->revoked);
         $this->assertTrue(Token::find($t2['id'])->revoked);
         $this->assertSame(0, TokenMacBinding::count());
     }
 
     /** @test */
-    public function users_page_offers_one_deactivate_action(): void
+    public function admin_deactivate_revokes_all_user_tokens(): void
+    {
+        $user  = $this->approvedUser();
+        $token = $this->tokenFor($user);
+
+        Livewire::actingAs($this->admin())
+            ->test(Users::class)
+            ->call('deactivate', $user->id);
+
+        $this->assertTrue(Token::find($token['id'])->revoked);
+    }
+
+    /** @test */
+    public function disable_is_temporary(): void
     {
         $user = $this->approvedUser();
 
         Livewire::actingAs($this->admin())
             ->test(Users::class)
-            ->assertSeeHtml('title="Deactivate account"')
-            ->assertDontSeeHtml('title="Re-activate"')
-            ->assertDontSeeHtml('title="Disable account"')
-            ->call('deactivate', $user->id)
-            ->assertSeeHtml('title="Re-activate"')
-            ->assertDontSeeHtml('title="Deactivate account"');
-    }
-
-    /** @test */
-    public function previously_disabled_account_reads_as_deactivated_and_can_be_reactivated(): void
-    {
-        $user = $this->approvedUser(['name' => 'Old Account', 'status' => 'disabled']);
-
-        Livewire::withQueryParams(['filter' => 'disabled'])
-            ->actingAs($this->admin())
-            ->test(Users::class)
-            ->assertSet('filter', 'deactivated')
-            ->assertSee('Old Account')
-            ->assertDontSeeHtml('title="Deactivate account"')
+            ->call('disable', $user->id)
+            ->assertSeeHtml('title="Re-enable account"')
+            ->assertSeeHtml('title="Deactivate account (permanent)"')
             ->call('enable', $user->id);
 
         $this->assertSame('approved', $user->fresh()->status);
+    }
+
+    /** @test */
+    public function deactivate_is_permanent(): void
+    {
+        Mail::fake();
+        $user = $this->approvedUser();
+
+        $page = Livewire::actingAs($this->admin())
+            ->test(Users::class)
+            ->call('deactivate', $user->id)
+            ->assertDontSeeHtml('title="Re-enable account"')
+            ->assertDontSeeHtml('title="Re-activate"')
+            ->assertDontSeeHtml('title="Deactivate account (permanent)"');
+
+        foreach (['enable', 'approve', 'disable'] as $action) {
+            $page->call($action, $user->id)->assertSee('permanently closed');
+            $this->assertSame('deactivated', $user->fresh()->status, $action);
+        }
+
+        Mail::assertNothingSent();
+        $this->assertDatabaseHas('users', ['id' => $user->id, 'email' => $user->email]);
+    }
+
+    /** @test */
+    public function disabled_account_can_be_deactivated(): void
+    {
+        $user = $this->approvedUser(['status' => 'disabled']);
+
+        Livewire::actingAs($this->admin())
+            ->test(Users::class)
+            ->call('deactivate', $user->id);
+
+        $this->assertSame('deactivated', $user->fresh()->status);
     }
 
     /** @test */
